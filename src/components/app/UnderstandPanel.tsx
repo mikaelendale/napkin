@@ -17,6 +17,7 @@ import type { NapkinState } from '@/hooks/use-napkin'
 import { cn } from '@/lib/utils'
 import { ErrorNote } from './ErrorNote'
 import { LightsList } from './LightsList'
+import { DesignRounds } from './DesignRounds'
 import { SummaryBlock } from './SummaryBlock'
 
 type Props = {
@@ -33,6 +34,9 @@ export function UnderstandPanel({ state, onBuild, onRetry, onUpload, editingFrom
   const { steps, thinking, spec, agentError, agentMs, note, draft, agentStartedAt, clockSpeed } = state
   const thought = state.thought ?? { text: '' }
   const tools = state.tools ?? []
+  const rounds = state.rounds ?? []
+  // A round is being drawn while render_board runs: show its empty tile so the wait has a place.
+  const drawingRound = thinking && tools.some((t) => t.name === 'render_board' && t.running) ? rounds.length + 1 : undefined
   const speed = clockSpeed ?? 1
   const check = useMemo(() => (spec ? checkDesign(spec) : undefined), [spec])
   const hasThought = Boolean(thought.text.trim())
@@ -100,6 +104,8 @@ export function UnderstandPanel({ state, onBuild, onRetry, onUpload, editingFrom
 
         <Console>
           {hasLog && <WorkLog steps={steps} tools={tools} thought={thought} live={thinking} speed={speed} startedAt={agentStartedAt} waiting={waiting} />}
+
+          {(rounds.length > 0 || drawingRound) && <DesignRounds rounds={rounds} drawing={drawingRound} />}
 
           {plan && <PlanForming plan={plan} shown={shown} live={thinking} />}
 

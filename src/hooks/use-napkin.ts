@@ -13,7 +13,7 @@ import { buildBoard, isSuperseded, warmUpBuilder, type BuildResult as BoardBuild
 import { streamDesign } from '@/lib/design-client'
 import { sameSpec } from '@/lib/edit-spec'
 import { friendlyError, type Friendly } from '@/lib/errors'
-import { applyAll, applyDesignEvent, compactEvents, EMPTY_LIVE, type Step, type Thought, type TimedEvent, type ToolEntry } from '@/lib/live-events'
+import { applyAll, applyDesignEvent, compactEvents, EMPTY_LIVE, type DesignRound, type Step, type Thought, type TimedEvent, type ToolEntry } from '@/lib/live-events'
 import { askTurn, describeChange, lastFinishedChange, settleTurn, stopRunning, type ChatTurn } from '@/lib/chat'
 import type { Session } from '@/lib/sessions'
 import { SAMPLES } from '@/lib/samples'
@@ -67,6 +67,8 @@ export type NapkinState = {
   tools: ToolEntry[]
   /** The plan while the model is still writing it; cleared when the finished spec arrives. */
   draft?: DraftSpec
+  /** The board drafts the agent drew and the critic scored, oldest first. */
+  rounds?: DesignRound[]
   /** When the agent started, as performance.now(), for live timers. Undefined when not running. */
   agentStartedAt?: number
   /** The live build: what the builder is doing, in order. Empty when nothing has been built for this plan. */
@@ -521,6 +523,7 @@ export function useNapkin() {
         thought: { text: '' },
         tools: [],
         draft: undefined,
+        rounds: undefined,
         agentStartedAt: t0,
         clockSpeed: undefined,
         thinking: true,

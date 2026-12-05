@@ -2,7 +2,6 @@
 // (lib/live-events), so the screen shows exactly what the app showed when the run was recorded: the thinking, the
 // work log, the plan forming, the answer. Nothing here is scripted by hand.
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { DraftSpec } from '../../../core/designer.js'
 import type { IntentSpec } from '../../../core/schema.js'
 import type { Board, BuildEntry, Step, TimedEvent } from '@/hooks/use-napkin'
 import { applyDesignEvent, EMPTY_LIVE, type LiveSlice } from '@/lib/live-events'
@@ -128,27 +127,7 @@ export function buildAt(board: Board | undefined, ms: number): { entries: BuildE
   return { entries: shown.map((e, i) => (i === shown.length - 1 && !done ? { ...e, done: false } : { ...e, done: true })), done }
 }
 
-/**
- * The finished part of a draft plan, shaped like a spec for the photo overlay, so each box appears on the drawing as
- * the model writes it (the same rule as the app's own overlay).
- */
-export function overlayFromDraft(draft?: DraftSpec): IntentSpec | undefined {
-  if (!draft) return undefined
-  const full = (b?: number[]) => Array.isArray(b) && b.length === 4 && b.every((n) => typeof n === 'number')
-  const landmarks = (draft.landmarks ?? []).filter((l) => l.id && l.label && full(l.box_2d)) as IntentSpec['landmarks']
-  if (landmarks.length === 0) return undefined
-  const ids = new Set(landmarks.map((l) => l.id))
-  return {
-    theme: draft.theme ?? '',
-    shape: full(draft.shape?.box_2d) && draft.shape?.kind ? (draft.shape as IntentSpec['shape']) : { kind: 'rounded_rect', box_2d: [0, 0, 0, 0] },
-    landmarks,
-    groups: (draft.groups ?? []).filter((g) => g.id && g.trigger) as IntentSpec['groups'],
-    lights: (draft.lights ?? []).filter((l) => l.at && l.color && l.group && ids.has(l.at)) as IntentSpec['lights'],
-    notes: [],
-    unsupported: [],
-    ...(draft.power_at && ids.has(draft.power_at) ? { power_at: draft.power_at } : {}),
-  }
-}
+export { overlayFromDraft } from '@/lib/draft-overlay'
 
 /** A note without "Pick USB-C power…": that option isn't in the app yet, so the landing leaves it out. */
 export const trimNote = (s: string) =>

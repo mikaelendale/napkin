@@ -173,10 +173,12 @@ export function PhotoOverlay({
             return (
               <div
                 key={lm.id}
+                // Full size over the photo, so the marks' percentages measure against the photo. (Never a transform on
+                // a zero-height wrapper: it becomes their containing block and squashes every mark to the top.)
                 className={cn(
-                  'transition-opacity duration-300',
+                  'absolute inset-0 transition-opacity duration-300',
                   visible ? 'opacity-100' : 'opacity-0',
-                  live && 'animate-in fade-in zoom-in-95 duration-200 [animation-fill-mode:both]',
+                  live && 'animate-in fade-in duration-200 [animation-fill-mode:both]',
                 )}
                 // A plan often arrives in one piece: its boxes land one after another, 120 ms apart.
                 style={live ? { animationDelay: `${i * 120}ms` } : undefined}

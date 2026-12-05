@@ -8,6 +8,7 @@ import { PhotoFrame } from '@/components/app/PhotoFrame'
 import { SummaryBlock } from '@/components/app/SummaryBlock'
 import { Mascot } from '@/components/brand/Mascot'
 import { Device, Engraved, LedLens, Readout, Screen, Sheet } from '@/components/brand/materials'
+import { DesignRounds } from '@/components/app/DesignRounds'
 import { PlanForming, WorkLog } from '@/components/brand/understand-console'
 import { draftRows, planBeats, useReveal } from '@/components/brand/understand-console-lib'
 import { describeGroup, lightRows } from '@/lib/edit-spec'
@@ -89,6 +90,8 @@ type Agent = ReturnType<typeof useAgentAt>
 /** The device: the screen talks (as in the app's Read step), and the lights land on the aluminium below it. */
 function ReadDevice({ runKey, label, agentMs, ms, agent, reduced }: { runKey: string; label: string; agentMs?: number; ms: number; agent: Agent; reduced: boolean }) {
   const { steps, thought, tools, draft, thinking, spec } = agent
+  const rounds = agent.rounds ?? []
+  const drawingRound = thinking && tools.some((t) => t.name === 'render_board' && t.running) ? rounds.length + 1 : undefined
   const hasThought = Boolean(thought.text.trim())
   const heard = steps.length > 0 || tools.length > 0 || hasThought || Boolean(draft)
   const thinkingNow = thinking && hasThought && thought.endedAt === undefined
@@ -136,6 +139,7 @@ function ReadDevice({ runKey, label, agentMs, ms, agent, reduced }: { runKey: st
 
         <Console>
           {hasLog && <WorkLog steps={steps} tools={tools} thought={thought} live={thinking} speed={SPEED} waiting={waiting} />}
+          {(rounds.length > 0 || drawingRound) && <DesignRounds rounds={rounds} drawing={drawingRound} />}
           {plan && <PlanForming plan={plan} shown={shown} live={thinking} />}
         </Console>
 
