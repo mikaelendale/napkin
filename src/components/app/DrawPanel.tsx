@@ -1,0 +1,69 @@
+// Draw state, left card: drop or upload a photo, or pick a sample.
+import { useState } from 'react'
+import { ImageUp } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { SAMPLES, type Sample } from '@/lib/samples'
+import { cn } from '@/lib/utils'
+
+type Props = {
+  onUpload: () => void
+  onFile: (file: File) => void
+  onSample: (sample: Sample) => void
+  loading?: string // sample id being loaded
+}
+
+export function DrawPanel({ onUpload, onFile, onSample, loading }: Props) {
+  const [over, setOver] = useState(false)
+
+  return (
+    <div className="flex h-full min-h-0 flex-col gap-5">
+      <div
+        className={cn(
+          'flex min-h-0 flex-1 flex-col items-center justify-center gap-4 rounded-lg border-2 border-dashed p-6 text-center transition-colors',
+          over ? 'border-foreground/40 bg-muted' : 'border-border',
+        )}
+        onDragOver={(e) => {
+          e.preventDefault()
+          setOver(true)
+        }}
+        onDragLeave={() => setOver(false)}
+        onDrop={(e) => {
+          e.preventDefault()
+          setOver(false)
+          const file = e.dataTransfer.files[0]
+          if (file) onFile(file)
+        }}
+      >
+        <ImageUp className="text-muted-foreground size-9" strokeWidth={1.5} />
+        <div className="space-y-1">
+          <p className="text-base font-medium">Drop a photo of your drawing</p>
+          <p className="text-muted-foreground text-sm">Hold the card flat, in good light, filling the frame.</p>
+        </div>
+        <Button size="lg" onClick={onUpload}>
+          Upload photo
+        </Button>
+      </div>
+
+      <div className="space-y-2.5">
+        <p className="text-muted-foreground text-sm">Or try a sample</p>
+        <div className="grid grid-cols-3 gap-3">
+          {SAMPLES.map((s) => (
+            <button
+              key={s.id}
+              type="button"
+              onClick={() => onSample(s)}
+              disabled={Boolean(loading)}
+              className="group hover:bg-muted focus-visible:ring-ring/50 flex items-center gap-3 rounded-lg border p-2 text-left transition-colors outline-none focus-visible:ring-[3px] disabled:opacity-60"
+            >
+              <img src={s.url} alt="" className="size-14 shrink-0 rounded-md border bg-white object-contain" />
+              <span className="min-w-0">
+                <span className="block text-sm font-medium">{loading === s.id ? 'Loading…' : s.label}</span>
+                <span className="text-muted-foreground block truncate text-xs">{s.note}</span>
+              </span>
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  )
+}

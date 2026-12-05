@@ -1,0 +1,86 @@
+{
+  "theme": "robot badge",
+  "shape": {
+    "kind": "rounded_rect",
+    "box_2d": [
+      103,
+      242,
+      768,
+      758
+    ]
+  },
+  "landmarks": [
+    {
+      "id": "antenna",
+      "label": "antenna",
+      "box_2d": [
+        103,
+        463,
+        176,
+        537
+      ]
+    },
+    {
+      "id": "left_eye",
+      "label": "left eye",
+      "box_2d": [
+        412,
+        332,
+        528,
+        458
+      ]
+    },
+    {
+      "id": "right_eye",
+      "label": "right eye",
+      "box_2d": [
+        412,
+        542,
+        528,
+        668
+      ]
+    },
+    {
+      "id": "chin",
+      "label": "chin",
+      "box_2d": [
+        695,
+        455,
+        750,
+        545
+      ]
+    }
+  ],
+  "groups": [
+    {
+      "id": "eyes",
+      "trigger": "always"
+    },
+    {
+      "id": "antenna",
+      "trigger": "press",
+      "control_at": "chin"
+    }
+  ],
+  "lights": [
+    {
+      "at": "left_eye",
+      "color": "red",
+      "group": "eyes"
+    },
+    {
+      "at": "right_eye",
+      "color": "red",
+      "group": "eyes"
+    },
+    {
+      "at": "antenna",
+      "color": "red",
+      "group": "antenna"
+    }
+  ],
+  "notes": [
+    "Added a push button on the chin to light the antenna."
+  ],
+  "unsupported": []
+}

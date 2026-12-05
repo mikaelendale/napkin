@@ -25,6 +25,25 @@ export const COURTYARD = {
   resistor: { x0: -1.48, x1: 1.48, y0: -0.73, y1: 0.73 },
 } as const
 
+/**
+ * Non-plated mounting holes, mm relative to pcbX/pcbY at rotation 0. They go through both layers and the
+ * autorouter doesn't steer around them (nor around keepouts), so the compiler keeps them off the other
+ * side's pads and parts (5 Dec: a GND trace ran 0.035 mm from a PCM12 hole on a random-spec build).
+ */
+export const HOLES: Partial<Record<keyof typeof COURTYARD, { x: number; y: number; d: number }[]>> = {
+  slide_switch: [
+    { x: -1.5, y: -0.33, d: 0.9 },
+    { x: 1.5, y: -0.33, d: 0.9 },
+  ],
+}
+
+/** Battery holder copper, mm relative to pcbX/pcbY at rotation 0: the coin's 17.8 mm negative pad and the two + tabs. */
+export const BATTERY_PADS: ({ x: number; y: number; r: number } | { x: number; y: number; w: number; h: number })[] = [
+  { x: 0, y: 0, r: 8.9 },
+  { x: -12.8, y: 0, w: 5.1, h: 5.1 },
+  { x: 12.8, y: 0, w: 5.1, h: 5.1 },
+]
+
 /** JLCPCB part per colour. Pass as supplierPartNumbers={{ jlcpcb: [part] }} or tscircuit picks one with reversed pins. */
 export const LED_PART: Record<LedColor, string> = {
   red: 'C2286',

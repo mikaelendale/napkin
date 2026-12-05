@@ -8,6 +8,7 @@ Hackathon build: JustBuildLah, 5 Dec 2026. The full plan, phases and cut order a
 - `pnpm dev`: app plus `/api/*` on one port (dev/api-plugin.ts runs the same handlers Vercel runs)
 - `pnpm build`: type check, then production build. Run it before every deploy.
 - `pnpm smoke:mastra [image]` / `pnpm smoke:direct [image]`: Gemini on a photo, default `samples/test-cat.png`
+- `pnpm e2e [images] [--designer mastra|direct] [--spec-only]`: the whole chain in Node; results in `samples/results/`
 - `pnpm probe`: build each part alone with tscircuit and print pins and footprints (results in `docs/parts.md`)
 - Deploy: not set up yet. When it is: `vercel --prod`, with the same env vars as `.env.local` set on the Vercel project.
 
@@ -45,6 +46,7 @@ Hackathon build: JustBuildLah, 5 Dec 2026. The full plan, phases and cut order a
 
 ## Status
 
+- Phase 2 done: the page runs Draw → Understand → Board (`src/hooks/use-napkin.ts`, `src/components/app/`), PhotoOverlay boxes and `summarize()`. Cat doodle to board in about 13 s with Mastra. `pnpm e2e [images] [--spec-only]` runs photo → agent → check → build in Node and saves `samples/results/<name>.json`; all 11 sample doodles and 72 stress designs build with 0 errors.
 - Phase 1 done: `checkDesign` (all rules, 29 tests), Mastra and direct designers (cat 11 to 14 s on Mastra, 8 s direct), compiler (cat, robot, heart, flower, pumpkin all build with 0 errors), browser worker build (2.8 s first, 1.1 s after) and BoardView with 3D/PCB/Schematic tabs (`/?dev=board`).
 - Known: the 3D view shows only LEDs because the KiCad 3D models for the battery holder, slide switch and button return 404. The 3D board also sits small in the frame.
 

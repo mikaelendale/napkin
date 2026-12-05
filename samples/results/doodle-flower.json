@@ -1,0 +1,140 @@
+{
+  "name": "doodle-flower",
+  "image": "samples/doodle-flower.png",
+  "designer": "mastra",
+  "model": "gemini-4-hydrogen",
+  "at": "2026-12-05T02:56:27.592Z",
+  "steps": [
+    "Reading the doodle",
+    "Loaded reading-doodles",
+    "Found 5 landmarks: top petal, upper right petal, lower right petal, lower left petal, upper left petal",
+    "check_design: ok, 1 warning",
+    "Design ready: 5 lights, 1 group"
+  ],
+  "spec": {
+    "theme": "flower badge",
+    "shape": {
+      "kind": "rounded_rect",
+      "box_2d": [
+        160,
+        240,
+        870,
+        760
+      ]
+    },
+    "landmarks": [
+      {
+        "id": "petal_1",
+        "label": "top petal",
+        "box_2d": [
+          162,
+          437,
+          363,
+          562
+        ]
+      },
+      {
+        "id": "petal_2",
+        "label": "upper right petal",
+        "box_2d": [
+          312,
+          559,
+          446,
+          756
+        ]
+      },
+      {
+        "id": "petal_3",
+        "label": "lower right petal",
+        "box_2d": [
+          474,
+          517,
+          653,
+          675
+        ]
+      },
+      {
+        "id": "petal_4",
+        "label": "lower left petal",
+        "box_2d": [
+          474,
+          322,
+          653,
+          480
+        ]
+      },
+      {
+        "id": "petal_5",
+        "label": "upper left petal",
+        "box_2d": [
+          312,
+          243,
+          446,
+          440
+        ]
+      }
+    ],
+    "groups": [
+      {
+        "id": "petals",
+        "trigger": "always"
+      }
+    ],
+    "lights": [
+      {
+        "at": "petal_1",
+        "color": "yellow",
+        "group": "petals"
+      },
+      {
+        "at": "petal_2",
+        "color": "yellow",
+        "group": "petals"
+      },
+      {
+        "at": "petal_3",
+        "color": "yellow",
+        "group": "petals"
+      },
+      {
+        "at": "petal_4",
+        "color": "yellow",
+        "group": "petals"
+      },
+      {
+        "at": "petal_5",
+        "color": "yellow",
+        "group": "petals"
+      }
+    ],
+    "notes": [],
+    "unsupported": []
+  },
+  "check": {
+    "ok": true,
+    "errors": [],
+    "warnings": [
+      "Group \"petals\" is always on, so it drains the coin cell faster than a press or switch group."
+    ]
+  },
+  "stats": {
+    "leds": 5,
+    "groups": 1,
+    "currentMa": 10,
+    "widthMm": 40,
+    "heightMm": 50
+  },
+  "tries": 1,
+  "scale": 1,
+  "imageAspect": 1,
+  "nudged": [
+    "R2",
+    "R3"
+  ],
+  "errors": [],
+  "failure": null,
+  "code": "export default () => (\n  <board outline={[{ x: 20, y: 19 }, { x: 19.88, y: 20.17 }, { x: 19.54, y: 21.3 }, { x: 18.99, y: 22.33 }, { x: 18.24, y: 23.24 }, { x: 17.33, y: 23.99 }, { x: 16.3, y: 24.54 }, { x: 15.17, y: 24.88 }, { x: 14, y: 25 }, { x: -14, y: 25 }, { x: -15.17, y: 24.88 }, { x: -16.3, y: 24.54 }, { x: -17.33, y: 23.99 }, { x: -18.24, y: 23.24 }, { x: -18.99, y: 22.33 }, { x: -19.54, y: 21.3 }, { x: -19.88, y: 20.17 }, { x: -20, y: 19 }, { x: -20, y: -19 }, { x: -19.88, y: -20.17 }, { x: -19.54, y: -21.3 }, { x: -18.99, y: -22.33 }, { x: -18.24, y: -23.24 }, { x: -17.33, y: -23.99 }, { x: -16.3, y: -24.54 }, { x: -15.17, y: -24.88 }, { x: -14, y: -25 }, { x: 14, y: -25 }, { x: 15.17, y: -24.88 }, { x: 16.3, y: -24.54 }, { x: 17.33, y: -23.99 }, { x: 18.24, y: -23.24 }, { x: 18.99, y: -22.33 }, { x: 19.54, y: -21.3 }, { x: 19.88, y: -20.17 }, { x: 20, y: -19 }]}>\n    <battery name=\"BAT1\" pcbX={5} pcbY={-8} pcbRotation={90} layer=\"bottom\" footprint=\"kicad:Battery/BatteryHolder_Keystone_3002_1x2032\" />\n    <switch name=\"SW_PWR\" pcbX={-12} pcbY={-20} layer=\"bottom\" spdt footprint=\"kicad:Button_Switch_SMD/SW_SPDT_PCM12\" />\n    <led name=\"LED1\" pcbX={-0.04} pcbY={17.78} color=\"yellow\" footprint=\"0603\" supplierPartNumbers={{ jlcpcb: [\"C2986063\"] }} />\n    <led name=\"LED2\" pcbX={12.12} pcbY={9.58} color=\"yellow\" footprint=\"0603\" supplierPartNumbers={{ jlcpcb: [\"C2986063\"] }} />\n    <led name=\"LED3\" pcbX={7.38} pcbY={-3.42} color=\"yellow\" footprint=\"0603\" supplierPartNumbers={{ jlcpcb: [\"C2986063\"] }} />\n    <led name=\"LED4\" pcbX={-7.62} pcbY={-3.42} color=\"yellow\" footprint=\"0603\" supplierPartNumbers={{ jlcpcb: [\"C2986063\"] }} />\n    <led name=\"LED5\" pcbX={-12.19} pcbY={9.58} color=\"yellow\" footprint=\"0603\" supplierPartNumbers={{ jlcpcb: [\"C2986063\"] }} />\n    <resistor name=\"R1\" pcbX={-0.04} pcbY={17.78} layer=\"bottom\" resistance=\"510\" footprint=\"0603\" />\n    <resistor name=\"R2\" pcbX={13.12} pcbY={9.58} layer=\"bottom\" resistance=\"510\" footprint=\"0603\" />\n    <resistor name=\"R3\" pcbX={9.75} pcbY={8.99} layer=\"bottom\" resistance=\"510\" footprint=\"0603\" />\n    <resistor name=\"R4\" pcbX={-7.62} pcbY={-3.42} layer=\"bottom\" resistance=\"510\" footprint=\"0603\" />\n    <resistor name=\"R5\" pcbX={-12.19} pcbY={9.58} layer=\"bottom\" resistance=\"510\" footprint=\"0603\" />\n    <trace from=\".BAT1 > .pin1\" to=\".SW_PWR > .pin2\" />\n    <trace from=\".SW_PWR > .pin1\" to=\"net.VCC\" />\n    <trace from=\".BAT1 > .pin2\" to=\"net.GND\" />\n    <trace from=\".R1 > .pin1\" to=\"net.VCC\" />\n    <trace from=\".R1 > .pin2\" to=\".LED1 > .anode\" />\n    <trace from=\".LED1 > .cathode\" to=\"net.GND\" />\n    <trace from=\".R2 > .pin1\" to=\"net.VCC\" />\n    <trace from=\".R2 > .pin2\" to=\".LED2 > .anode\" />\n    <trace from=\".LED2 > .cathode\" to=\"net.GND\" />\n    <trace from=\".R3 > .pin1\" to=\"net.VCC\" />\n    <trace from=\".R3 > .pin2\" to=\".LED3 > .anode\" />\n    <trace from=\".LED3 > .cathode\" to=\"net.GND\" />\n    <trace from=\".R4 > .pin1\" to=\"net.VCC\" />\n    <trace from=\".R4 > .pin2\" to=\".LED4 > .anode\" />\n    <trace from=\".LED4 > .cathode\" to=\"net.GND\" />\n    <trace from=\".R5 > .pin1\" to=\"net.VCC\" />\n    <trace from=\".R5 > .pin2\" to=\".LED5 > .anode\" />\n    <trace from=\".LED5 > .cathode\" to=\"net.GND\" />\n  </board>\n)\n",
+  "agentMs": 8315,
+  "buildMs": 2981,
+  "totalMs": 11296
+}

@@ -1,110 +1,124 @@
-// Phase 0 shell: the plan's one-screen layout with placeholders, wired to /api/design.
-// Build the real Draw / Understand / Board states from here (docs/PLAN.md "UI" and "Look and feel").
+// One page, three states: Draw -> Understand -> Board (docs/PLAN.md "UI"). The drawing stays on the left.
 import { useRef, useState } from 'react'
-import { Upload } from 'lucide-react'
-import type { IntentSpec } from '../core/schema.js'
+import { RotateCcw, Upload } from 'lucide-react'
+import { toast } from 'sonner'
+import { AgentTrace } from '@/components/app/AgentTrace'
+import { BoardPanel } from '@/components/app/BoardPanel'
+import { DrawPanel } from '@/components/app/DrawPanel'
+import { HintPanel } from '@/components/app/HintPanel'
+import { PhotoFrame } from '@/components/app/PhotoFrame'
+import { SummaryBlock } from '@/components/app/SummaryBlock'
+import { UnderstandPanel } from '@/components/app/UnderstandPanel'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { ScrollArea } from '@/components/ui/scroll-area'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { photoToDataUrl, streamDesign } from '@/lib/design-client'
+import { useNapkin } from '@/hooks/use-napkin'
+import { loadPhoto, loadPhotoFromUrl } from '@/lib/photo'
+import type { Sample } from '@/lib/samples'
 
 export default function App() {
+  const { state, choosePhoto, retry, buildIt, reset } = useNapkin()
+  const { stage, photo, spec, board, agentMs } = state
   const fileRef = useRef<HTMLInputElement>(null)
-  const [photo, setPhoto] = useState<string>()
-  const [steps, setSteps] = useState<string[]>([])
-  const [spec, setSpec] = useState<IntentSpec>()
-  const [busy, setBusy] = useState(false)
-
-  async function design(image?: string) {
-    setBusy(true)
-    setSteps([])
-    setSpec(undefined)
-    try {
-      for await (const e of streamDesign({ image })) {
-        if (e.type === 'step') setSteps((s) => [...s, e.label])
-        if (e.type === 'done') {
-          setSpec(e.spec)
-          setSteps((s) => [...s, `Done in ${(e.ms / 1000).toFixed(1)} s`])
-        }
-        if (e.type === 'error') setSteps((s) => [...s, `Error: ${e.message}`])
-      }
-    } finally {
-      setBusy(false)
-    }
-  }
+  const [loadingSample, setLoadingSample] = useState<string>()
 
   async function onFile(file?: File) {
     if (!file) return
-    const url = await photoToDataUrl(file)
-    setPhoto(url)
-    await design(url)
+    try {
+      choosePhoto(await loadPhoto(file, file.name))
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Couldn't read that photo.")
+    }
   }
 
+  async function onSample(s: Sample) {
+    setLoadingSample(s.id)
+    try {
+      choosePhoto(await loadPhotoFromUrl(s.url, s.label))
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Couldn't load the sample.")
+    } finally {
+      setLoadingSample(undefined)
+    }
+  }
+
+  const totalMs = board && agentMs !== undefined ? agentMs + board.ms : undefined
+
   return (
-    <div className="mx-auto flex min-h-svh max-w-7xl flex-col gap-4 p-6">
-      <header className="flex items-center justify-between">
-        <h1 className="text-lg font-medium">Napkin</h1>
-        <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => onFile(e.target.files?.[0])} />
-        <Button onClick={() => fileRef.current?.click()} disabled={busy}>
-          <Upload /> Upload photo
-        </Button>
+    <div className="mx-auto flex min-h-svh max-w-[1600px] flex-col gap-4 p-4 md:h-svh md:p-6">
+      <input
+        ref={fileRef}
+        type="file"
+        accept="image/*"
+        hidden
+        onChange={(e) => {
+          void onFile(e.target.files?.[0])
+          e.target.value = ''
+        }}
+      />
+
+      <header className="flex items-center justify-between gap-4">
+        <div className="flex items-baseline gap-3">
+          <h1 className="text-xl font-medium">Napkin</h1>
+          <p className="text-muted-foreground hidden text-sm sm:block">Draw what you want. We'll figure out the electronics.</p>
+        </div>
+        <div className="flex items-center gap-2">
+          {stage !== 'draw' && (
+            <Button variant="ghost" onClick={reset}>
+              <RotateCcw /> New drawing
+            </Button>
+          )}
+          <Button variant={stage === 'draw' ? 'default' : 'outline'} onClick={() => fileRef.current?.click()}>
+            <Upload /> Upload photo
+          </Button>
+        </div>
       </header>
 
-      <div className="grid flex-1 gap-4 md:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle>Drawing</CardTitle>
+      <main className="grid min-h-0 flex-1 gap-4 md:grid-cols-2 md:grid-rows-[minmax(0,1fr)]">
+        <Card className="min-h-[420px] gap-4 py-5">
+          <CardHeader className="px-5">
+            <CardTitle className="font-medium">Drawing</CardTitle>
           </CardHeader>
-          <CardContent className="grid place-items-center">
-            {photo ? (
-              <img src={photo} alt="Your drawing" className="max-h-[60svh] rounded-md" />
+          <CardContent className="flex min-h-0 flex-1 flex-col px-5">
+            {stage === 'draw' || !photo ? (
+              <DrawPanel
+                onUpload={() => fileRef.current?.click()}
+                onFile={(f) => void onFile(f)}
+                onSample={(s) => void onSample(s)}
+                loading={loadingSample}
+              />
             ) : (
-              <p className="text-muted-foreground text-sm">Draw a shape. Write what should light up and how. Use thick marker.</p>
+              <PhotoFrame key={photo.id} src={photo.src} spec={spec} reveal={stage === 'understand'} />
             )}
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Board</CardTitle>
+        <Card className="min-h-[420px] gap-4 py-5">
+          <CardHeader className="flex flex-row items-center justify-between px-5">
+            <CardTitle className="font-medium">
+              {stage === 'draw' ? 'How to draw one' : stage === 'understand' ? 'Agent' : 'Board'}
+            </CardTitle>
+            {stage === 'board' && totalMs !== undefined && (
+              <span className="animate-in fade-in font-mono text-sm tabular-nums duration-500">
+                Doodle to board in {(totalMs / 1000).toFixed(1)} s
+              </span>
+            )}
           </CardHeader>
-          <CardContent>
-            <Tabs defaultValue="3d">
-              <TabsList>
-                <TabsTrigger value="3d">3D</TabsTrigger>
-                <TabsTrigger value="pcb">PCB</TabsTrigger>
-                <TabsTrigger value="schematic">Schematic</TabsTrigger>
-              </TabsList>
-              <TabsContent value="3d">
-                <pre className="text-muted-foreground max-h-[55svh] overflow-auto font-mono text-xs">
-                  {spec ? JSON.stringify(spec, null, 2) : 'No board yet.'}
-                </pre>
-              </TabsContent>
-              <TabsContent value="pcb" />
-              <TabsContent value="schematic" />
-            </Tabs>
+          <CardContent className="flex min-h-0 flex-1 flex-col px-5">
+            {stage === 'draw' && <HintPanel />}
+            {stage === 'understand' && <UnderstandPanel state={state} onBuild={() => void buildIt()} onRetry={retry} />}
+            {stage === 'board' && <BoardPanel state={state} onRebuild={() => void buildIt()} />}
           </CardContent>
         </Card>
-      </div>
+      </main>
 
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between">
-          <CardTitle>Agent</CardTitle>
-          <Button variant="outline" size="sm" onClick={() => design()} disabled={busy}>
-            Try a sample
-          </Button>
-        </CardHeader>
-        <CardContent>
-          <ScrollArea className="h-32">
-            <ol className="font-mono text-sm">
-              {steps.map((s, i) => (
-                <li key={i}>{s}</li>
-              ))}
-            </ol>
-          </ScrollArea>
-        </CardContent>
-      </Card>
+      {stage === 'board' && spec && (
+        <Card className="animate-in fade-in shrink-0 py-4 duration-500">
+          <CardContent className="grid gap-6 px-5 md:grid-cols-2">
+            <SummaryBlock spec={spec} compact />
+            <AgentTrace steps={state.steps} thinking={false} dense className="max-h-28" />
+          </CardContent>
+        </Card>
+      )}
     </div>
   )
 }

@@ -1,0 +1,164 @@
+{
+  "name": "test-pumpkin",
+  "image": "samples/test-pumpkin.png",
+  "designer": "mastra",
+  "model": "gemini-4-hydrogen",
+  "at": "2026-12-05T02:56:48.711Z",
+  "steps": [
+    "Reading the doodle",
+    "Loaded reading-doodles",
+    "Found 6 landmarks: left eye, right eye, nose, left mouth, center mouth, right mouth",
+    "check_design: ok, 1 warning",
+    "Design ready: 6 lights, 1 group, 1 not supported"
+  ],
+  "spec": {
+    "theme": "pumpkin badge",
+    "shape": {
+      "kind": "circle",
+      "box_2d": [
+        174,
+        163,
+        841,
+        837
+      ]
+    },
+    "landmarks": [
+      {
+        "id": "left_eye",
+        "label": "left eye",
+        "box_2d": [
+          380,
+          326,
+          478,
+          475
+        ]
+      },
+      {
+        "id": "right_eye",
+        "label": "right eye",
+        "box_2d": [
+          380,
+          525,
+          478,
+          675
+        ]
+      },
+      {
+        "id": "nose",
+        "label": "nose",
+        "box_2d": [
+          487,
+          455,
+          548,
+          545
+        ]
+      },
+      {
+        "id": "mouth_left",
+        "label": "left mouth",
+        "box_2d": [
+          635,
+          330,
+          705,
+          435
+        ]
+      },
+      {
+        "id": "mouth_center",
+        "label": "center mouth",
+        "box_2d": [
+          635,
+          450,
+          705,
+          550
+        ]
+      },
+      {
+        "id": "mouth_right",
+        "label": "right mouth",
+        "box_2d": [
+          635,
+          565,
+          705,
+          670
+        ]
+      }
+    ],
+    "groups": [
+      {
+        "id": "face",
+        "trigger": "always"
+      }
+    ],
+    "lights": [
+      {
+        "at": "left_eye",
+        "color": "yellow",
+        "group": "face"
+      },
+      {
+        "at": "right_eye",
+        "color": "yellow",
+        "group": "face"
+      },
+      {
+        "at": "nose",
+        "color": "yellow",
+        "group": "face"
+      },
+      {
+        "at": "mouth_left",
+        "color": "orange",
+        "group": "face"
+      },
+      {
+        "at": "mouth_center",
+        "color": "orange",
+        "group": "face"
+      },
+      {
+        "at": "mouth_right",
+        "color": "orange",
+        "group": "face"
+      }
+    ],
+    "notes": [
+      "You asked for 8 lights. A coin cell runs 6 at most, so there are 6."
+    ],
+    "unsupported": [
+      {
+        "ask": "blink",
+        "reason": "Napkin boards only keep LEDs steadily lit and cannot blink."
+      }
+    ]
+  },
+  "check": {
+    "ok": true,
+    "errors": [],
+    "warnings": [
+      "Group \"face\" is always on, so it drains the coin cell faster than a press or switch group."
+    ]
+  },
+  "stats": {
+    "leds": 6,
+    "groups": 1,
+    "currentMa": 12,
+    "widthMm": 50,
+    "heightMm": 50
+  },
+  "tries": 1,
+  "scale": 1,
+  "imageAspect": 1,
+  "nudged": [
+    "R1",
+    "R2",
+    "R3",
+    "R5"
+  ],
+  "errors": [],
+  "failure": null,
+  "code": "export default () => (\n  <board outline={[{ x: 25, y: 0 }, { x: 24.88, y: 2.45 }, { x: 24.52, y: 4.88 }, { x: 23.92, y: 7.26 }, { x: 23.1, y: 9.57 }, { x: 22.05, y: 11.78 }, { x: 20.79, y: 13.89 }, { x: 19.33, y: 15.86 }, { x: 17.68, y: 17.68 }, { x: 15.86, y: 19.33 }, { x: 13.89, y: 20.79 }, { x: 11.78, y: 22.05 }, { x: 9.57, y: 23.1 }, { x: 7.26, y: 23.92 }, { x: 4.88, y: 24.52 }, { x: 2.45, y: 24.88 }, { x: 0, y: 25 }, { x: -2.45, y: 24.88 }, { x: -4.88, y: 24.52 }, { x: -7.26, y: 23.92 }, { x: -9.57, y: 23.1 }, { x: -11.78, y: 22.05 }, { x: -13.89, y: 20.79 }, { x: -15.86, y: 19.33 }, { x: -17.68, y: 17.68 }, { x: -19.33, y: 15.86 }, { x: -20.79, y: 13.89 }, { x: -22.05, y: 11.78 }, { x: -23.1, y: 9.57 }, { x: -23.92, y: 7.26 }, { x: -24.52, y: 4.88 }, { x: -24.88, y: 2.45 }, { x: -25, y: 0 }, { x: -24.88, y: -2.45 }, { x: -24.52, y: -4.88 }, { x: -23.92, y: -7.26 }, { x: -23.1, y: -9.57 }, { x: -22.05, y: -11.78 }, { x: -20.79, y: -13.89 }, { x: -19.33, y: -15.86 }, { x: -17.68, y: -17.68 }, { x: -15.86, y: -19.33 }, { x: -13.89, y: -20.79 }, { x: -11.78, y: -22.05 }, { x: -9.57, y: -23.1 }, { x: -7.26, y: -23.92 }, { x: -4.88, y: -24.52 }, { x: -2.45, y: -24.88 }, { x: 0, y: -25 }, { x: 2.45, y: -24.88 }, { x: 4.88, y: -24.52 }, { x: 7.26, y: -23.92 }, { x: 9.57, y: -23.1 }, { x: 11.78, y: -22.05 }, { x: 13.89, y: -20.79 }, { x: 15.86, y: -19.33 }, { x: 17.68, y: -17.68 }, { x: 19.33, y: -15.86 }, { x: 20.79, y: -13.89 }, { x: 22.05, y: -11.78 }, { x: 23.1, y: -9.57 }, { x: 23.92, y: -7.26 }, { x: 24.52, y: -4.88 }, { x: 24.88, y: -2.45 }]}>\n    <battery name=\"BAT1\" pcbX={-2} pcbY={5} pcbRotation={90} layer=\"bottom\" footprint=\"kicad:Battery/BatteryHolder_Keystone_3002_1x2032\" />\n    <switch name=\"SW_PWR\" pcbX={-2} pcbY={-20} layer=\"bottom\" spdt footprint=\"kicad:Button_Switch_SMD/SW_SPDT_PCM12\" />\n    <led name=\"LED1\" pcbX={-7.38} pcbY={5.88} color=\"yellow\" footprint=\"0603\" supplierPartNumbers={{ jlcpcb: [\"C2986063\"] }} />\n    <led name=\"LED2\" pcbX={7.42} pcbY={5.88} color=\"yellow\" footprint=\"0603\" supplierPartNumbers={{ jlcpcb: [\"C2986063\"] }} />\n    <led name=\"LED3\" pcbX={0} pcbY={-0.75} color=\"yellow\" footprint=\"0603\" supplierPartNumbers={{ jlcpcb: [\"C2986063\"] }} />\n    <led name=\"LED4\" pcbX={-8.72} pcbY={-12.18} color=\"orange\" footprint=\"0603\" supplierPartNumbers={{ jlcpcb: [\"C434425\"] }} />\n    <led name=\"LED5\" pcbX={0} pcbY={-12.18} color=\"orange\" footprint=\"0603\" supplierPartNumbers={{ jlcpcb: [\"C434425\"] }} />\n    <led name=\"LED6\" pcbX={8.72} pcbY={-12.18} color=\"orange\" footprint=\"0603\" supplierPartNumbers={{ jlcpcb: [\"C434425\"] }} />\n    <resistor name=\"R1\" pcbX={-10.57} pcbY={20.49} layer=\"bottom\" resistance=\"510\" footprint=\"0603\" />\n    <resistor name=\"R2\" pcbX={10.99} pcbY={17.1} layer=\"bottom\" resistance=\"510\" footprint=\"0603\" />\n    <resistor name=\"R3\" pcbX={3.37} pcbY={-11.99} layer=\"bottom\" resistance=\"510\" footprint=\"0603\" />\n    <resistor name=\"R4\" pcbX={-8.72} pcbY={-12.18} layer=\"bottom\" resistance=\"510\" footprint=\"0603\" />\n    <resistor name=\"R5\" pcbX={0} pcbY={-13.01} layer=\"bottom\" resistance=\"510\" footprint=\"0603\" />\n    <resistor name=\"R6\" pcbX={8.72} pcbY={-12.18} layer=\"bottom\" resistance=\"510\" footprint=\"0603\" />\n    <trace from=\".BAT1 > .pin1\" to=\".SW_PWR > .pin2\" />\n    <trace from=\".SW_PWR > .pin1\" to=\"net.VCC\" />\n    <trace from=\".BAT1 > .pin2\" to=\"net.GND\" />\n    <trace from=\".R1 > .pin1\" to=\"net.VCC\" />\n    <trace from=\".R1 > .pin2\" to=\".LED1 > .anode\" />\n    <trace from=\".LED1 > .cathode\" to=\"net.GND\" />\n    <trace from=\".R2 > .pin1\" to=\"net.VCC\" />\n    <trace from=\".R2 > .pin2\" to=\".LED2 > .anode\" />\n    <trace from=\".LED2 > .cathode\" to=\"net.GND\" />\n    <trace from=\".R3 > .pin1\" to=\"net.VCC\" />\n    <trace from=\".R3 > .pin2\" to=\".LED3 > .anode\" />\n    <trace from=\".LED3 > .cathode\" to=\"net.GND\" />\n    <trace from=\".R4 > .pin1\" to=\"net.VCC\" />\n    <trace from=\".R4 > .pin2\" to=\".LED4 > .anode\" />\n    <trace from=\".LED4 > .cathode\" to=\"net.GND\" />\n    <trace from=\".R5 > .pin1\" to=\"net.VCC\" />\n    <trace from=\".R5 > .pin2\" to=\".LED5 > .anode\" />\n    <trace from=\".LED5 > .cathode\" to=\"net.GND\" />\n    <trace from=\".R6 > .pin1\" to=\"net.VCC\" />\n    <trace from=\".R6 > .pin2\" to=\".LED6 > .anode\" />\n    <trace from=\".LED6 > .cathode\" to=\"net.GND\" />\n  </board>\n)\n",
+  "agentMs": 17084,
+  "buildMs": 3216,
+  "totalMs": 20300
+}

@@ -4,7 +4,7 @@
 // Contract with the board viewer: toTscircuit() returns a whole `index.tsx` module,
 // `export default () => (<board ...>...</board>)`, built with @tscircuit/eval as
 // fsMap { "index.tsx": code }, mainComponentPath "index.tsx".
-import { COURTYARD, LED_PART, PARTS, resistorFor } from './hardware.js'
+import { BATTERY_PADS, COURTYARD, HOLES, LED_PART, PARTS, resistorFor } from './hardware.js'
 import { LIMITS, type IntentSpec, type LedColor } from './schema.js'
 
 export type Layer = 'top' | 'bottom'
@@ -81,6 +81,20 @@ function rotateRect(r: Rect, rotation: number): Rect {
   }
 }
 
+/** Rotate a part-relative point counter-clockwise, matching pcbRotation (and rotateRect). */
+function rotatePoint(x: number, y: number, rotation: number): Point {
+  switch (((rotation % 360) + 360) % 360) {
+    case 90:
+      return { x: -y, y: x }
+    case 180:
+      return { x: -x, y: -y }
+    case 270:
+      return { x: y, y: -x }
+    default:
+      return { x, y }
+  }
+}
+
 /** The part's courtyard on the board. */
 export function partRect(p: Pick<Part, 'kind' | 'x' | 'y' | 'rotation'>): Rect {
   const r = rotateRect(COURTYARD[p.kind], p.rotation)
@@ -89,6 +103,45 @@ export function partRect(p: Pick<Part, 'kind' | 'x' | 'y' | 'rotation'>): Rect {
 
 function grow(r: Rect, d: number): Rect {
   return { x0: r.x0 - d, x1: r.x1 + d, y0: r.y0 - d, y1: r.y1 + d }
+}
+
+// ---------- through-board holes ----------
+// A non-plated hole goes through both layers, and the autorouter neither avoids it nor honours keepouts around it.
+// So placement keeps holes off the other side's pads and parts (5 Dec: a front toggle switch over the coin cell's
+// 17.8 mm negative pad gave "trace too close to non-plated hole" on a random-spec build).
+
+const HOLE_KEEP = 0.6 // mm between a hole's edge and copper or courtyards on the other side
+
+type Hole = { x: number; y: number; r: number }
+
+function holesOf(parts: Part[]): Hole[] {
+  return parts.flatMap((p) =>
+    (HOLES[p.kind] ?? []).map((h) => {
+      const o = rotatePoint(h.x, h.y, p.rotation)
+      return { x: p.x + o.x, y: p.y + o.y, r: h.d / 2 }
+    }),
+  )
+}
+
+const holeRect = (h: Hole): Rect => grow({ x0: h.x, x1: h.x, y0: h.y, y1: h.y }, h.r + HOLE_KEEP)
+
+/** How many holes land on the battery holder's pads if it sits at (x, y, rotation). */
+function holesOnBatteryPads(x: number, y: number, rotation: number, holes: Hole[]): number {
+  let n = 0
+  for (const pad of BATTERY_PADS) {
+    const c = rotatePoint(pad.x, pad.y, rotation)
+    const px = x + c.x
+    const py = y + c.y
+    for (const h of holes) {
+      if ('r' in pad) {
+        if (Math.hypot(h.x - px, h.y - py) < pad.r + h.r + HOLE_KEEP) n++
+      } else {
+        const r = rotation % 180 === 0 ? { w: pad.w, h: pad.h } : { w: pad.h, h: pad.w }
+        if (Math.abs(h.x - px) < r.w / 2 + h.r + HOLE_KEEP && Math.abs(h.y - py) < r.h / 2 + h.r + HOLE_KEEP) n++
+      }
+    }
+  }
+  return n
 }
 
 function overlapArea(a: Rect, b: Rect): number {
@@ -166,9 +219,25 @@ function outlineFor(shape: Board['shape'], w: number, h: number, cr: number): Po
 // ---------- placement ----------
 
 /** Push same-side parts apart (minimum translation, split by weight), keeping them inside the board. */
-function relax(parts: Part[], b: Board, weight: (p: Part) => number, iterations = 400) {
+function relax(parts: Part[], b: Board, weight: (p: Part) => number, iterations = 400, obstacles: Rect[] = []) {
   for (let it = 0; it < iterations; it++) {
     let moved = false
+    // fixed obstacles (holes from the other side): movable parts step fully out of them
+    for (const p of parts) {
+      if (!weight(p)) continue
+      for (const o of obstacles) {
+        const r = grow(partRect(p), CLEARANCE / 2)
+        const ox = Math.min(r.x1, o.x1) - Math.max(r.x0, o.x0)
+        const oy = Math.min(r.y1, o.y1) - Math.max(r.y0, o.y0)
+        if (ox <= 0 || oy <= 0) continue
+        moved = true
+        const dx = (r.x0 + r.x1 - o.x0 - o.x1) / 2
+        const dy = (r.y0 + r.y1 - o.y0 - o.y1) / 2
+        if (ox < oy) p.x += (dx >= 0 ? 1 : -1) * (ox + 0.01)
+        else p.y += (dy >= 0 ? 1 : -1) * (oy + 0.01)
+        clampInside(p, b)
+      }
+    }
     for (let i = 0; i < parts.length; i++) {
       for (let j = i + 1; j < parts.length; j++) {
         const a = parts[i]
@@ -226,11 +295,18 @@ function gridCandidates(
 }
 
 /** Place the battery holder and master switch on the back where they cover the fewest resistors. */
-function placeBack(resistors: Part[], b: Board): { battery: Part; power: Part } {
+function placeBack(resistors: Part[], front: Part[], b: Board): { battery: Part; power: Part } {
   const resRects = resistors.map((r) => grow(partRect(r), CLEARANCE))
   const covered = (rect: Rect) => resRects.reduce((s, r) => s + overlapArea(rect, r), 0)
+  const frontHoles = holesOf(front)
+  const frontRects = front.map((p) => grow(partRect(p), HOLE_KEEP))
 
-  const batteries = gridCandidates('battery', b, [0, 90], ({ x, y, rect }) => covered(rect) * 100 + Math.hypot(x, y) * 0.1)
+  const batteries = gridCandidates(
+    'battery',
+    b,
+    [0, 90],
+    ({ x, y, rotation, rect }) => holesOnBatteryPads(x, y, rotation, frontHoles) * 1e6 + covered(rect) * 100 + Math.hypot(x, y) * 0.1,
+  )
   if (!batteries.length) throw new Error(`board ${b.width}x${b.height} mm is too small for the coin cell holder`)
 
   let best: { bat: Candidate; sw: Candidate; score: number } | undefined
@@ -244,7 +320,10 @@ function placeBack(resistors: Part[], b: Board): { battery: Part; power: Part } 
       const lever = { x: Math.sin(a), y: -Math.cos(a) }
       const r = Math.hypot(x, y) || 1
       const outward = (lever.x * x + lever.y * y) / r
-      return covered(rect) * 100 - r * 0.2 - outward
+      // its holes go through to the front: keep them out from under front parts
+      const holes = holesOf([{ ref: 'SW_PWR', kind: 'slide_switch', props: {}, x, y, rotation, layer: 'bottom' }])
+      const underFront = holes.reduce((n, h) => n + frontRects.filter((f) => overlapArea(holeRect(h), f) > 0).length, 0)
+      return underFront * 1e6 + covered(rect) * 100 - r * 0.2 - outward
     })
     const sw = switches[0]
     if (!sw || sw.score >= 1e9) continue
@@ -360,9 +439,9 @@ export function toNetlist(spec: IntentSpec, opts: CompileOptions = {}): Netlist 
   }))
   for (const r of resistors) wanted.set(r.ref, { x: r.x, y: r.y })
 
-  const { battery, power } = placeBack(resistors, board)
+  const { battery, power } = placeBack(resistors, front, board)
   const back = [battery, power, ...resistors]
-  relax(back, board, (p) => (p.kind === 'resistor' ? 1 : 0))
+  relax(back, board, (p) => (p.kind === 'resistor' ? 1 : 0), 400, holesOf(front).map(holeRect))
 
   leds.forEach((led, i) => {
     const r = resistors[i]

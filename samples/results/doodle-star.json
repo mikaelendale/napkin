@@ -1,0 +1,137 @@
+{
+  "name": "doodle-star",
+  "image": "samples/doodle-star.png",
+  "designer": "mastra",
+  "model": "gemini-4-hydrogen",
+  "at": "2026-12-05T02:56:42.594Z",
+  "steps": [
+    "Reading the doodle",
+    "Loaded reading-doodles",
+    "Found 5 landmarks: top point, right point, bottom right point, bottom left point, left point",
+    "check_design: ok, 1 warning",
+    "Design ready: 5 lights, 1 group"
+  ],
+  "spec": {
+    "theme": "star badge",
+    "shape": {
+      "kind": "circle",
+      "box_2d": [
+        111,
+        149,
+        777,
+        850
+      ]
+    },
+    "landmarks": [
+      {
+        "id": "top_point",
+        "label": "top point",
+        "box_2d": [
+          145,
+          455,
+          280,
+          545
+        ]
+      },
+      {
+        "id": "right_point",
+        "label": "right point",
+        "box_2d": [
+          368,
+          695,
+          445,
+          825
+        ]
+      },
+      {
+        "id": "bottom_right_point",
+        "label": "bottom right point",
+        "box_2d": [
+          635,
+          605,
+          755,
+          705
+        ]
+      },
+      {
+        "id": "bottom_left_point",
+        "label": "bottom left point",
+        "box_2d": [
+          635,
+          295,
+          755,
+          395
+        ]
+      },
+      {
+        "id": "left_point",
+        "label": "left point",
+        "box_2d": [
+          368,
+          175,
+          445,
+          305
+        ]
+      }
+    ],
+    "groups": [
+      {
+        "id": "star_points",
+        "trigger": "always"
+      }
+    ],
+    "lights": [
+      {
+        "at": "top_point",
+        "color": "yellow",
+        "group": "star_points"
+      },
+      {
+        "at": "right_point",
+        "color": "yellow",
+        "group": "star_points"
+      },
+      {
+        "at": "bottom_right_point",
+        "color": "yellow",
+        "group": "star_points"
+      },
+      {
+        "at": "bottom_left_point",
+        "color": "yellow",
+        "group": "star_points"
+      },
+      {
+        "at": "left_point",
+        "color": "yellow",
+        "group": "star_points"
+      }
+    ],
+    "notes": [],
+    "unsupported": []
+  },
+  "check": {
+    "ok": true,
+    "errors": [],
+    "warnings": [
+      "Group \"star_points\" is always on, so it drains the coin cell faster than a press or switch group."
+    ]
+  },
+  "stats": {
+    "leds": 5,
+    "groups": 1,
+    "currentMa": 10,
+    "widthMm": 50,
+    "heightMm": 50
+  },
+  "tries": 1,
+  "scale": 1,
+  "imageAspect": 1,
+  "nudged": [],
+  "errors": [],
+  "failure": null,
+  "code": "export default () => (\n  <board outline={[{ x: 25, y: 0 }, { x: 24.88, y: 2.45 }, { x: 24.52, y: 4.88 }, { x: 23.92, y: 7.26 }, { x: 23.1, y: 9.57 }, { x: 22.05, y: 11.78 }, { x: 20.79, y: 13.89 }, { x: 19.33, y: 15.86 }, { x: 17.68, y: 17.68 }, { x: 15.86, y: 19.33 }, { x: 13.89, y: 20.79 }, { x: 11.78, y: 22.05 }, { x: 9.57, y: 23.1 }, { x: 7.26, y: 23.92 }, { x: 4.88, y: 24.52 }, { x: 2.45, y: 24.88 }, { x: 0, y: 25 }, { x: -2.45, y: 24.88 }, { x: -4.88, y: 24.52 }, { x: -7.26, y: 23.92 }, { x: -9.57, y: 23.1 }, { x: -11.78, y: 22.05 }, { x: -13.89, y: 20.79 }, { x: -15.86, y: 19.33 }, { x: -17.68, y: 17.68 }, { x: -19.33, y: 15.86 }, { x: -20.79, y: 13.89 }, { x: -22.05, y: 11.78 }, { x: -23.1, y: 9.57 }, { x: -23.92, y: 7.26 }, { x: -24.52, y: 4.88 }, { x: -24.88, y: 2.45 }, { x: -25, y: 0 }, { x: -24.88, y: -2.45 }, { x: -24.52, y: -4.88 }, { x: -23.92, y: -7.26 }, { x: -23.1, y: -9.57 }, { x: -22.05, y: -11.78 }, { x: -20.79, y: -13.89 }, { x: -19.33, y: -15.86 }, { x: -17.68, y: -17.68 }, { x: -15.86, y: -19.33 }, { x: -13.89, y: -20.79 }, { x: -11.78, y: -22.05 }, { x: -9.57, y: -23.1 }, { x: -7.26, y: -23.92 }, { x: -4.88, y: -24.52 }, { x: -2.45, y: -24.88 }, { x: 0, y: -25 }, { x: 2.45, y: -24.88 }, { x: 4.88, y: -24.52 }, { x: 7.26, y: -23.92 }, { x: 9.57, y: -23.1 }, { x: 11.78, y: -22.05 }, { x: 13.89, y: -20.79 }, { x: 15.86, y: -19.33 }, { x: 17.68, y: -17.68 }, { x: 19.33, y: -15.86 }, { x: 20.79, y: -13.89 }, { x: 22.05, y: -11.78 }, { x: 23.1, y: -9.57 }, { x: 23.92, y: -7.26 }, { x: 24.52, y: -4.88 }, { x: 24.88, y: -2.45 }]}>\n    <battery name=\"BAT1\" pcbX={0} pcbY={0} layer=\"bottom\" footprint=\"kicad:Battery/BatteryHolder_Keystone_3002_1x2032\" />\n    <switch name=\"SW_PWR\" pcbX={-2} pcbY={-20} layer=\"bottom\" spdt footprint=\"kicad:Button_Switch_SMD/SW_SPDT_PCM12\" />\n    <led name=\"LED1\" pcbX={0.04} pcbY={17.38} color=\"yellow\" footprint=\"0603\" supplierPartNumbers={{ jlcpcb: [\"C2986063\"] }} />\n    <led name=\"LED2\" pcbX={18.58} pcbY={2.82} color=\"yellow\" footprint=\"0603\" supplierPartNumbers={{ jlcpcb: [\"C2986063\"] }} />\n    <led name=\"LED3\" pcbX={11.09} pcbY={-18.84} color=\"yellow\" footprint=\"0603\" supplierPartNumbers={{ jlcpcb: [\"C2986063\"] }} />\n    <led name=\"LED4\" pcbX={-11.02} pcbY={-18.84} color=\"yellow\" footprint=\"0603\" supplierPartNumbers={{ jlcpcb: [\"C2986063\"] }} />\n    <led name=\"LED5\" pcbX={-18.51} pcbY={2.82} color=\"yellow\" footprint=\"0603\" supplierPartNumbers={{ jlcpcb: [\"C2986063\"] }} />\n    <resistor name=\"R1\" pcbX={0.04} pcbY={17.38} layer=\"bottom\" resistance=\"510\" footprint=\"0603\" />\n    <resistor name=\"R2\" pcbX={18.58} pcbY={2.82} layer=\"bottom\" resistance=\"510\" footprint=\"0603\" />\n    <resistor name=\"R3\" pcbX={11.09} pcbY={-18.84} layer=\"bottom\" resistance=\"510\" footprint=\"0603\" />\n    <resistor name=\"R4\" pcbX={-11.02} pcbY={-18.84} layer=\"bottom\" resistance=\"510\" footprint=\"0603\" />\n    <resistor name=\"R5\" pcbX={-18.51} pcbY={2.82} layer=\"bottom\" resistance=\"510\" footprint=\"0603\" />\n    <trace from=\".BAT1 > .pin1\" to=\".SW_PWR > .pin2\" />\n    <trace from=\".SW_PWR > .pin1\" to=\"net.VCC\" />\n    <trace from=\".BAT1 > .pin2\" to=\"net.GND\" />\n    <trace from=\".R1 > .pin1\" to=\"net.VCC\" />\n    <trace from=\".R1 > .pin2\" to=\".LED1 > .anode\" />\n    <trace from=\".LED1 > .cathode\" to=\"net.GND\" />\n    <trace from=\".R2 > .pin1\" to=\"net.VCC\" />\n    <trace from=\".R2 > .pin2\" to=\".LED2 > .anode\" />\n    <trace from=\".LED2 > .cathode\" to=\"net.GND\" />\n    <trace from=\".R3 > .pin1\" to=\"net.VCC\" />\n    <trace from=\".R3 > .pin2\" to=\".LED3 > .anode\" />\n    <trace from=\".LED3 > .cathode\" to=\"net.GND\" />\n    <trace from=\".R4 > .pin1\" to=\"net.VCC\" />\n    <trace from=\".R4 > .pin2\" to=\".LED4 > .anode\" />\n    <trace from=\".LED4 > .cathode\" to=\"net.GND\" />\n    <trace from=\".R5 > .pin1\" to=\"net.VCC\" />\n    <trace from=\".R5 > .pin2\" to=\".LED5 > .anode\" />\n    <trace from=\".LED5 > .cathode\" to=\"net.GND\" />\n  </board>\n)\n",
+  "agentMs": 9495,
+  "buildMs": 3204,
+  "totalMs": 12699
+}

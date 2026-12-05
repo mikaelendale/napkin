@@ -4,9 +4,10 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { describe, test } from 'node:test'
 import { buildErrors, buildWithRetry, compile, partRect, type Part } from '../core/compile.js'
+import { BATTERY_PADS, HOLES } from '../core/hardware.js'
 import { IntentSpec } from '../core/schema.js'
 
-const FIXTURES = ['cat', 'robot', 'heart', 'flower', 'pumpkin'] as const
+const FIXTURES = ['cat', 'robot', 'heart', 'flower', 'pumpkin', 'e2e-stress-toggle-center'] as const
 const load = (name: string) => IntentSpec.parse(JSON.parse(readFileSync(new URL(`../fixtures/${name}.json`, import.meta.url), 'utf8')))
 
 // Loaded by name so `tsc -b` (nodenext) doesn't type-check tscircuit's shipped .ts sources.
@@ -31,6 +32,13 @@ const overlap = (a: Part, b: Part) => {
   const rb = partRect(b)
   return Math.min(ra.x1, rb.x1) - Math.max(ra.x0, rb.x0) > 0 && Math.min(ra.y1, rb.y1) - Math.max(ra.y0, rb.y0) > 0
 }
+
+/** World positions of a part's through-board holes (same rotation rule as pcbRotation: counter-clockwise). */
+const holesOf = (p: Part) =>
+  (HOLES[p.kind] ?? []).map((h) => {
+    const [x, y] = p.rotation === 90 ? [-h.y, h.x] : p.rotation === 180 ? [-h.x, -h.y] : p.rotation === 270 ? [h.y, -h.x] : [h.x, h.y]
+    return { x: p.x + x, y: p.y + y, r: h.d / 2 }
+  })
 
 describe('compile (pure)', () => {
   for (const name of FIXTURES) {
@@ -57,6 +65,37 @@ describe('compile (pure)', () => {
       assert.match(code, /^export default \(\) => \(\n {2}<board outline=/)
     })
   }
+
+  for (const name of FIXTURES) {
+    test(`${name}: holes stay off the other side's pads and parts`, () => {
+      const { netlist } = compile(load(name))
+      const bat = netlist.parts.find((p) => p.kind === 'battery')!
+      for (const side of ['top', 'bottom'] as const) {
+        const holes = netlist.parts.filter((p) => p.layer === side).flatMap(holesOf)
+        for (const other of netlist.parts.filter((p) => p.layer !== side)) {
+          for (const h of holes) {
+            const r = partRect(other)
+            const inside = h.x > r.x0 - h.r && h.x < r.x1 + h.r && h.y > r.y0 - h.r && h.y < r.y1 + h.r
+            if (other.kind === 'battery') {
+              for (const pad of BATTERY_PADS) {
+                const [px, py] = bat.rotation === 90 ? [-pad.y, pad.x] : [pad.x, pad.y]
+                const d = 'r' in pad ? Math.hypot(h.x - bat.x - px, h.y - bat.y - py) - pad.r : 0
+                if ('r' in pad) assert.ok(d > h.r, `${side} hole at (${h.x}, ${h.y}) sits on the coin cell's negative pad`)
+              }
+            } else {
+              assert.ok(!inside, `${side} hole at (${h.x}, ${h.y}) is under ${other.ref}`)
+            }
+          }
+        }
+      }
+    })
+  }
+
+  test('a toggle switch over the coin cell builds at the first size (regression, 5 Dec)', { timeout: 120_000 }, async () => {
+    const result = await buildWithRetry(load('e2e-stress-toggle-center'), buildInNode)
+    assert.deepEqual(buildErrors(result.circuitJson), [])
+    assert.equal(result.tries, 1, 'no scale-up needed')
+  })
 
   test('LEDs land on their landmarks (cat eyes left/right and above the nose)', () => {
     const { netlist } = compile(load('cat'))

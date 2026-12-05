@@ -1,0 +1,65 @@
+{
+  "theme": "toggle switch over the coin cell (stress seed 7, #2)",
+  "shape": {
+    "kind": "rounded_rect",
+    "box_2d": [
+      23,
+      159,
+      882,
+      768
+    ]
+  },
+  "landmarks": [
+    {
+      "id": "lm_0",
+      "label": "feature 0",
+      "box_2d": [
+        703,
+        284,
+        788,
+        370
+      ]
+    },
+    {
+      "id": "lm_1",
+      "label": "feature 1",
+      "box_2d": [
+        514,
+        614,
+        586,
+        685
+      ]
+    },
+    {
+      "id": "lm_2",
+      "label": "feature 2",
+      "box_2d": [
+        413,
+        428,
+        500,
+        515
+      ]
+    }
+  ],
+  "groups": [
+    {
+      "id": "g0",
+      "trigger": "toggle",
+      "control_at": "lm_2"
+    }
+  ],
+  "lights": [
+    {
+      "at": "lm_0",
+      "color": "green",
+      "group": "g0"
+    },
+    {
+      "at": "lm_1",
+      "color": "orange",
+      "group": "g0"
+    }
+  ],
+  "notes": [],
+  "unsupported": []
+}

@@ -1,0 +1,199 @@
+// End to end on real AI output: photo -> designer -> checkDesign -> compile + build (Node, same fsMap path as the browser).
+// Writes samples/results/<name>.json and prints one line per doodle. Becomes the scorecard runner (Phase 4)
+// and the replay cache (Phase 3).
+//
+//   pnpm e2e                                  # every samples/*.png|jpg, designer from DESIGNER (default mastra)
+//   pnpm e2e samples/test-cat.png --designer direct
+//   pnpm e2e --spec-only                      # skip the AI: rebuild from the saved specs in samples/results/
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import path from 'node:path'
+import { checkDesign, type CheckResult } from '../core/check.js'
+import { buildErrors, buildWithRetry, type BuildError } from '../core/compile.js'
+import type { DesignEvent } from '../core/designer.js'
+import { IntentSpec } from '../core/schema.js'
+import { pickDesigner, type DesignerName } from '../designers/index.js'
+import { MODEL } from '../designers/shared.js'
+
+export type E2EResult = {
+  name: string
+  image: string // path relative to the project root
+  designer: DesignerName
+  model: string
+  at: string // ISO time of the run
+  steps: string[]
+  spec: IntentSpec | null
+  check: CheckResult | null
+  stats: { leds: number; groups: number; currentMa: number; widthMm: number; heightMm: number } | null
+  tries: number
+  scale: number
+  imageAspect: number // photo width / height, passed to the compiler
+  nudged: string[]
+  errors: BuildError[] // *_error entries from the final build (empty = board is good)
+  failure: string | null // designer or compiler exception, if any
+  code: string | null // tscircuit index.tsx of the final build, for replay
+  agentMs: number
+  buildMs: number
+  totalMs: number
+}
+
+const ROOT = path.resolve(import.meta.dirname, '..')
+const SAMPLES = path.join(ROOT, 'samples')
+const RESULTS = path.join(SAMPLES, 'results')
+
+// ---------- args ----------
+
+const args = process.argv.slice(2)
+const flag = (name: string) => args.includes(name)
+const option = (name: string) => {
+  const i = args.indexOf(name)
+  return i >= 0 ? args[i + 1] : undefined
+}
+const designerArg = (option('--designer') ?? process.env.DESIGNER ?? 'mastra') as DesignerName
+const specOnly = flag('--spec-only')
+const optionValues = new Set([option('--designer')].filter(Boolean))
+let images = args.filter((a) => !a.startsWith('--') && !optionValues.has(a))
+if (!images.length) {
+  images = readdirSync(SAMPLES)
+    .filter((f) => /\.(png|jpe?g|webp)$/i.test(f))
+    .sort()
+    .map((f) => path.join(SAMPLES, f))
+}
+
+// ---------- Node build, the same contract as the browser worker ----------
+
+type Runner = {
+  executeWithFsMap(o: { fsMap: Record<string, string>; mainComponentPath: string }): Promise<void>
+  renderUntilSettled(): Promise<void>
+  getCircuitJson(): Promise<unknown[]>
+}
+const EVAL = '@tscircuit/eval' // loaded by name so tsc doesn't follow tscircuit's raw .ts sources
+const { CircuitRunner } = (await import(EVAL)) as { CircuitRunner: new () => Runner }
+
+async function buildInNode(code: string): Promise<{ circuitJson: unknown[] }> {
+  const runner = new CircuitRunner()
+  await runner.executeWithFsMap({ fsMap: { 'index.tsx': code }, mainComponentPath: 'index.tsx' })
+  await runner.renderUntilSettled()
+  return { circuitJson: (await runner.getCircuitJson()) as unknown[] }
+}
+
+// ---------- run ----------
+
+const mime = (file: string) => {
+  const ext = path.extname(file).toLowerCase()
+  return ext === '.png' ? 'image/png' : ext === '.webp' ? 'image/webp' : 'image/jpeg'
+}
+const dataUrl = (file: string) => `data:${mime(file)};base64,${readFileSync(file).toString('base64')}`
+
+/** Width / height from the PNG or JPEG header (rounded_rect boards follow the photo's aspect). Unknown: 1. */
+function imageAspect(file: string): number {
+  const b = readFileSync(file)
+  if (b.readUInt32BE(0) === 0x89504e47) return b.readUInt32BE(16) / b.readUInt32BE(20)
+  if (b[0] === 0xff && b[1] === 0xd8) {
+    for (let i = 2; i + 9 < b.length; ) {
+      if (b[i] !== 0xff) return 1
+      const marker = b[i + 1]
+      const len = b.readUInt16BE(i + 2)
+      if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) return b.readUInt16BE(i + 7) / b.readUInt16BE(i + 5)
+      i += 2 + len
+    }
+  }
+  return 1
+}
+const nameOf = (file: string) => path.basename(file).replace(/\.[^.]+$/, '')
+const resultPath = (name: string) => path.join(RESULTS, `${name}.json`)
+const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e))
+
+async function runOne(file: string): Promise<E2EResult> {
+  const name = nameOf(file)
+  const r: E2EResult = {
+    name,
+    image: path.relative(ROOT, path.resolve(file)),
+    designer: designerArg,
+    model: MODEL,
+    at: new Date().toISOString(),
+    steps: [],
+    spec: null,
+    check: null,
+    stats: null,
+    tries: 0,
+    scale: 1,
+    imageAspect: imageAspect(file),
+    nudged: [],
+    errors: [],
+    failure: null,
+    code: null,
+    agentMs: 0,
+    buildMs: 0,
+    totalMs: 0,
+  }
+  const t0 = performance.now()
+
+  // 1. design (or reuse the saved spec)
+  if (specOnly) {
+    const prev = JSON.parse(readFileSync(resultPath(name), 'utf8')) as E2EResult
+    if (!prev.spec) throw new Error(`${name}: no saved spec to rebuild`)
+    Object.assign(r, { designer: prev.designer, model: prev.model, steps: prev.steps, spec: prev.spec, agentMs: prev.agentMs })
+  } else {
+    const ta = performance.now()
+    try {
+      for await (const e of pickDesigner(designerArg).run({ image: dataUrl(file) }) as AsyncIterable<DesignEvent>) {
+        if (e.type === 'step') r.steps.push(e.label)
+        else if (e.type === 'done') r.spec = e.spec
+        else if (e.type === 'error') r.failure = `designer: ${e.message}`
+      }
+    } catch (err) {
+      r.failure = `designer: ${errMsg(err)}`
+    }
+    r.agentMs = Math.round(performance.now() - ta)
+  }
+  if (!r.spec) {
+    r.failure ??= 'designer: no spec returned'
+    r.totalMs = Math.round(performance.now() - t0)
+    return r
+  }
+
+  // 2. check
+  r.check = checkDesign(r.spec)
+
+  // 3. compile + build (even if check has errors: the compiler must still not crash on what the agent sends)
+  const tb = performance.now()
+  try {
+    const built = await buildWithRetry(IntentSpec.parse(r.spec), buildInNode, 3, { imageAspect: r.imageAspect })
+    Object.assign(r, {
+      stats: built.stats,
+      tries: built.tries,
+      scale: built.scale,
+      nudged: built.netlist.nudged,
+      errors: buildErrors(built.circuitJson),
+      code: built.code,
+    })
+  } catch (err) {
+    r.failure = `compile: ${errMsg(err)}`
+  }
+  r.buildMs = Math.round(performance.now() - tb)
+  // doodle to board: agent + build (with --spec-only the agent time is the saved one)
+  r.totalMs = specOnly ? r.agentMs + r.buildMs : Math.round(performance.now() - t0)
+  return r
+}
+
+mkdirSync(RESULTS, { recursive: true })
+const pad = (s: string | number, n: number) => String(s).padEnd(n)
+console.log(`designer ${designerArg}${specOnly ? ' (saved specs)' : ''}, model ${MODEL}, ${images.length} doodle(s)`)
+console.log(`${pad('doodle', 18)}${pad('lights', 8)}${pad('groups', 8)}${pad('check', 10)}${pad('errors', 8)}${pad('tries', 7)}${pad('agent s', 9)}${pad('build s', 9)}total s`)
+
+let bad = 0
+for (const file of images) {
+  const r = await runOne(file)
+  writeFileSync(resultPath(r.name), JSON.stringify(r, null, 2) + '\n')
+  const checkCol = r.check ? (r.check.ok ? 'ok' : `${r.check.errors.length} err`) : '-'
+  console.log(
+    `${pad(r.name, 18)}${pad(r.spec?.lights.length ?? '-', 8)}${pad(r.spec?.groups.length ?? '-', 8)}${pad(checkCol, 10)}${pad(r.failure ? 'FAIL' : r.errors.length, 8)}${pad(r.tries, 7)}` +
+      `${pad((r.agentMs / 1000).toFixed(1), 9)}${pad((r.buildMs / 1000).toFixed(1), 9)}${(r.totalMs / 1000).toFixed(1)}`,
+  )
+  if (r.failure) console.log(`  ${r.failure}`)
+  for (const e of r.errors.slice(0, 3)) console.log(`  ${e.type}: ${e.message.slice(0, 160)}`)
+  if (r.check && !r.check.ok) for (const e of r.check.errors.slice(0, 3)) console.log(`  check: ${e.slice(0, 160)}`)
+  if (r.failure || r.errors.length) bad++
+}
+console.log(`${images.length - bad}/${images.length} became a board with 0 errors. Results in ${path.relative(ROOT, RESULTS)}/`)
+process.exit(bad ? 1 : 0)
