@@ -1,8 +1,9 @@
 // "Change it": type a change, or say it. The words go through the same agent and the board rebuilds by itself.
 // Look: the text box is a strip of the device's black screen, the mic and "Change it" are aluminium keys; while
 // listening the mic key turns blue and the line under it counts the seconds, so it is clear the mic is live.
+// Tap the mic to start, talk as long as you like, tap again to send: a pause never stops or sends it.
 import { useEffect, useRef, useState } from 'react'
-import { ArrowRight, Loader2, Mic, RotateCcw, Square } from 'lucide-react'
+import { ArrowRight, ArrowUp, Loader2, Mic, RotateCcw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import type { Friendly } from '@/lib/errors'
 import { cn } from '@/lib/utils'
@@ -94,7 +95,7 @@ export function ChangeIt({ busy, phase, pending, error, onSubmit, disabled, clas
       ? 'Rebuilding the board…'
       : 'Reading your change…'
     : voice === 'listening'
-      ? `Listening · ${seconds} s. Click the mic to stop.`
+      ? `Listening · ${seconds} s. Tap the button again to send.`
       : voice === 'transcribing'
         ? 'Turning your words into text…'
         : undefined
@@ -128,11 +129,11 @@ export function ChangeIt({ busy, phase, pending, error, onSubmit, disabled, clas
             className="size-10 shrink-0"
             onClick={() => void onMic()}
             disabled={disabled || busy || voice === 'transcribing'}
-            aria-label={voice === 'listening' ? 'Stop recording' : 'Say the change'}
-            title={voice === 'listening' ? 'Stop recording' : 'Say the change'}
+            aria-label={voice === 'listening' ? 'Send what you said' : 'Say the change'}
+            title={voice === 'listening' ? 'Send what you said' : 'Say the change'}
           >
             {voice === 'listening' ? (
-              <Square className="size-3.5 fill-current" />
+              <ArrowUp />
             ) : voice === 'transcribing' ? (
               <Loader2 className="animate-spin" />
             ) : (

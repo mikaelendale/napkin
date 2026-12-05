@@ -1,8 +1,10 @@
-// "Change it" by voice, browser side: record from the mic, stop on silence, turn it into 16 kHz mono WAV
+// "Change it" by voice, browser side: record from the mic until the user taps again, turn it into 16 kHz mono WAV
 // (Gemini doesn't take Chrome's audio/webm), and ask /api/transcribe for the words.
-import { encodeWav, mixDown, resample, rms, silenceTracker } from './wav'
+import { encodeWav, mixDown, resample, rms } from './wav'
 
 const TARGET_RATE = 16_000
+/** A safety cap: a recording left running stops (and sends) after this long. */
+const MAX_MS = 90_000
 
 /** A plain message the UI can show as is. */
 export class VoiceError extends Error {
@@ -13,9 +15,9 @@ export class VoiceError extends Error {
 }
 
 export type Recording = {
-  /** Stop now and get the audio. Also resolves when silence stops it. */
+  /** Stop now and get the audio. */
   stop(): Promise<Blob>
-  /** Resolves with the audio once recording ends, by stop() or by silence. */
+  /** Resolves with the audio once recording ends: by stop(), or at the safety cap. */
   done: Promise<Blob>
   /** Throw the recording away. */
   cancel(): void
@@ -25,7 +27,7 @@ export function voiceSupported(): boolean {
   return typeof window !== 'undefined' && Boolean(navigator.mediaDevices?.getUserMedia) && typeof MediaRecorder !== 'undefined'
 }
 
-/** Start recording. Stops by itself after 1.5 s of quiet once speech is heard, or after 10 s. */
+/** Start recording. It runs until stop(), never on a pause (that cut people off mid-sentence), up to MAX_MS. */
 export async function startRecording(opts: { onLevel?: (level: number) => void } = {}): Promise<Recording> {
   if (!voiceSupported()) throw new VoiceError("This browser can't record audio. Type the change instead.")
   let stream: MediaStream
@@ -44,14 +46,14 @@ export async function startRecording(opts: { onLevel?: (level: number) => void }
   const chunks: Blob[] = []
   recorder.ondataavailable = (e) => e.data.size > 0 && chunks.push(e.data)
 
-  // Level meter for the silence stop (and an optional UI meter).
+  // Level meter for the UI.
   const ctx = new AudioContext()
   const source = ctx.createMediaStreamSource(stream)
   const analyser = ctx.createAnalyser()
   analyser.fftSize = 2048
   source.connect(analyser)
   const block = new Float32Array(analyser.fftSize)
-  const shouldStop = silenceTracker()
+  const t0 = performance.now()
   let raf = 0
   let cancelled = false
 
@@ -78,7 +80,7 @@ export async function startRecording(opts: { onLevel?: (level: number) => void }
     analyser.getFloatTimeDomainData(block)
     const level = rms(block)
     opts.onLevel?.(level)
-    if (recorder.state === 'recording' && shouldStop(level, performance.now())) recorder.stop()
+    if (recorder.state === 'recording' && performance.now() - t0 >= MAX_MS) recorder.stop()
     else if (recorder.state === 'recording') raf = requestAnimationFrame(tick)
   }
 
