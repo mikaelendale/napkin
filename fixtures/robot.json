@@ -1,0 +1,21 @@
+{
+  "theme": "robot badge",
+  "shape": { "kind": "rounded_rect", "box_2d": [60, 160, 920, 840] },
+  "landmarks": [
+    { "id": "antenna_tip", "label": "antenna tip", "box_2d": [70, 460, 150, 540] },
+    { "id": "left_eye", "label": "left eye", "box_2d": [330, 270, 450, 410] },
+    { "id": "right_eye", "label": "right eye", "box_2d": [330, 590, 450, 730] },
+    { "id": "mouth", "label": "mouth", "box_2d": [640, 360, 740, 640] }
+  ],
+  "groups": [
+    { "id": "eyes", "trigger": "always" },
+    { "id": "antenna", "trigger": "press", "control_at": "mouth" }
+  ],
+  "lights": [
+    { "at": "left_eye", "color": "green", "group": "eyes" },
+    { "at": "right_eye", "color": "green", "group": "eyes" },
+    { "at": "antenna_tip", "color": "red", "group": "antenna" }
+  ],
+  "notes": [],
+  "unsupported": []
+}

@@ -25,6 +25,7 @@
     "dev",
     "api",
     "designers",
-    "core"
+    "core",
+    "tests"
   ]
 }

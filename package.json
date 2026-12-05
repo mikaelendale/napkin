@@ -11,7 +11,8 @@
     "typecheck": "tsc -b",
     "smoke:mastra": "tsx --env-file=.env.local scripts/smoke-mastra.ts",
     "smoke:direct": "tsx --env-file=.env.local scripts/smoke-direct.ts",
-    "probe": "tsx scripts/probe-parts.ts"
+    "probe": "tsx scripts/probe-parts.ts",
+    "test": "tsx --test 'tests/**/*.test.ts'"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.0",
@@ -19,6 +20,7 @@
     "@google/genai": "^3.7.0",
     "@mastra/core": "^1.87.0",
     "@tailwindcss/vite": "^4.3.5",
+    "@tscircuit/3d-viewer": "^0.0.655",
     "@tscircuit/cableprinter": "^0.0.6",
     "@tscircuit/capacity-autorouter": "^0.0.1169",
     "@tscircuit/checks": "^0.0.286",
@@ -36,9 +38,11 @@
     "@tscircuit/math-utils": "^0.0.39",
     "@tscircuit/miniflex": "^0.0.4",
     "@tscircuit/modelprinter": "^0.0.37",
+    "@tscircuit/pcb-viewer": "^1.11.456",
     "@tscircuit/props": "^0.0.748",
     "@tscircuit/runframe": "^0.0.3370",
     "@tscircuit/schematic-match-adapt": "^0.0.22",
+    "@tscircuit/schematic-viewer": "^2.0.113",
     "@tscircuit/soup-util": "^0.0.41",
     "bpc-graph": "^0.0.67",
     "circuit-json": "^0.0.565",

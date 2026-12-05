@@ -3,10 +3,17 @@ import { directDesigner } from './direct.js'
 import { fakeDesigner } from './fake.js'
 import { mastraDesigner } from './mastra.js'
 
-export const MODEL = process.env.GEMINI_MODEL ?? 'gemini-4-hydrogen'
+export { MODEL } from './shared.js'
 
-export function pickDesigner(): Designer {
-  switch (process.env.DESIGNER ?? 'fake') {
+export type DesignerName = 'fake' | 'mastra' | 'direct'
+
+export function designerName(): DesignerName {
+  const name = process.env.DESIGNER ?? 'fake'
+  return name === 'mastra' || name === 'direct' ? name : 'fake'
+}
+
+export function pickDesigner(name: DesignerName = designerName()): Designer {
+  switch (name) {
     case 'mastra':
       return mastraDesigner
     case 'direct':

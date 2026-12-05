@@ -31,6 +31,8 @@ Hackathon build: JustBuildLah, 5 Dec 2026. The full plan, phases and cut order a
 ## Rules
 
 - zod: import from `'zod/v4'`, never `'zod'`. The installed package is zod 3.25.76 because tscircuit breaks on zod 4; `zod/v4` inside it is the zod 4 API, which Mastra and `z.toJSONSchema` use. Don't upgrade zod.
+- tscircuit builds: `executeWithFsMap({ fsMap: { 'index.tsx': code }, mainComponentPath: 'index.tsx' })`. Use `mainComponentPath`, not `entrypoint` (that one doesn't render the default export). Some tscircuit packages ship raw `.ts`; `tsconfig.app.json` maps them to `src/board/raw-ts-stub.d.ts`. Node-side code (tests/, api/, designers/) loads `@tscircuit/eval` by a variable name so `tsc` doesn't follow it.
+- Vite 8 allows one dev server per project. For a second one, add `--bypass-lock` and a different `--port`.
 - Only one React is allowed: `pnpm-workspace.yaml` overrides react and react-dom to 19.3.1. Two copies break every tscircuit build.
 - `core/`, `designers/` and `api/` import each other with relative paths and a `.js` extension (`'../core/schema.js'`). Vercel runs them as plain Node ESM, so `@/` aliases and extensionless imports break in production. `src/` can use `@/`.
 - `api/*.ts` handlers use the web signature: `export async function POST(request: Request): Promise<Response>`.
@@ -42,6 +44,9 @@ Hackathon build: JustBuildLah, 5 Dec 2026. The full plan, phases and cut order a
 - Look: shadcn/ui, Neutral, light mode, Geist Sans and Geist Mono. Greys for all UI; the only colour is the board and LED dots. Short sentence-case words: "Upload photo", "Build it", "Change it", "Download files".
 
 ## Status
+
+- Phase 1 done: `checkDesign` (all rules, 29 tests), Mastra and direct designers (cat 11 to 14 s on Mastra, 8 s direct), compiler (cat, robot, heart, flower, pumpkin all build with 0 errors), browser worker build (2.8 s first, 1.1 s after) and BoardView with 3D/PCB/Schematic tabs (`/?dev=board`).
+- Known: the 3D view shows only LEDs because the KiCad 3D models for the battery holder, slide switch and button return 404. The 3D board also sits small in the frame.
 
 - Phase 0: app scaffolded, `/api/design` streams from the fake designer. Not deployed and no remote yet (Vercel team to pick: personal or ravnlabs).
 - Smoke test (5 Dec, synthetic cat doodle): Mastra + base64 image + structuredOutput + a tool works first try, 2 steps, about 7 s. Direct genai is about 4 to 5 s. Boxes landed on the eyes and nose. Start Phase 1 on `DESIGNER=mastra`; the 10:45 time box still applies.

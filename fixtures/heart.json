@@ -1,0 +1,17 @@
+{
+  "theme": "heart badge",
+  "shape": { "kind": "circle", "box_2d": [100, 100, 900, 900] },
+  "landmarks": [
+    { "id": "left_lobe", "label": "left lobe", "box_2d": [250, 250, 400, 400] },
+    { "id": "right_lobe", "label": "right lobe", "box_2d": [250, 600, 400, 750] },
+    { "id": "initials", "label": "initials", "box_2d": [430, 380, 560, 620] },
+    { "id": "bottom_tip", "label": "bottom tip", "box_2d": [720, 450, 820, 550] }
+  ],
+  "groups": [{ "id": "heart", "trigger": "toggle", "control_at": "bottom_tip" }],
+  "lights": [
+    { "at": "left_lobe", "color": "red", "group": "heart" },
+    { "at": "right_lobe", "color": "red", "group": "heart" }
+  ],
+  "notes": [],
+  "unsupported": []
+}

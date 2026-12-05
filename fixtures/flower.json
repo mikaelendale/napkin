@@ -1,0 +1,109 @@
+{
+  "theme": "flower badge",
+  "shape": {
+    "kind": "circle",
+    "box_2d": [
+      50,
+      50,
+      950,
+      950
+    ]
+  },
+  "landmarks": [
+    {
+      "id": "centre",
+      "label": "flower centre",
+      "box_2d": [
+        440,
+        440,
+        560,
+        560
+      ]
+    },
+    {
+      "id": "petal_1",
+      "label": "petal 1",
+      "box_2d": [
+        130,
+        430,
+        270,
+        570
+      ]
+    },
+    {
+      "id": "petal_2",
+      "label": "petal 2",
+      "box_2d": [
+        337,
+        715,
+        477,
+        855
+      ]
+    },
+    {
+      "id": "petal_3",
+      "label": "petal 3",
+      "box_2d": [
+        673,
+        606,
+        813,
+        746
+      ]
+    },
+    {
+      "id": "petal_4",
+      "label": "petal 4",
+      "box_2d": [
+        673,
+        254,
+        813,
+        394
+      ]
+    },
+    {
+      "id": "petal_5",
+      "label": "petal 5",
+      "box_2d": [
+        337,
+        145,
+        477,
+        285
+      ]
+    }
+  ],
+  "groups": [
+    {
+      "id": "petals",
+      "trigger": "always"
+    }
+  ],
+  "lights": [
+    {
+      "at": "petal_1",
+      "color": "yellow",
+      "group": "petals"
+    },
+    {
+      "at": "petal_2",
+      "color": "yellow",
+      "group": "petals"
+    },
+    {
+      "at": "petal_3",
+      "color": "yellow",
+      "group": "petals"
+    },
+    {
+      "at": "petal_4",
+      "color": "yellow",
+      "group": "petals"
+    },
+    {
+      "at": "petal_5",
+      "color": "yellow",
+      "group": "petals"
+    }
+  ],
+  "notes": [],
+  "unsupported": []
+}

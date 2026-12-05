@@ -1,0 +1,147 @@
+{
+  "theme": "pumpkin badge",
+  "shape": {
+    "kind": "rounded_rect",
+    "box_2d": [
+      100,
+      120,
+      880,
+      880
+    ]
+  },
+  "landmarks": [
+    {
+      "id": "stem",
+      "label": "stem",
+      "box_2d": [
+        120,
+        460,
+        220,
+        540
+      ]
+    },
+    {
+      "id": "left_eye",
+      "label": "left eye",
+      "box_2d": [
+        380,
+        300,
+        470,
+        400
+      ]
+    },
+    {
+      "id": "right_eye",
+      "label": "right eye",
+      "box_2d": [
+        380,
+        600,
+        470,
+        700
+      ]
+    },
+    {
+      "id": "nose",
+      "label": "nose",
+      "box_2d": [
+        500,
+        470,
+        560,
+        530
+      ]
+    },
+    {
+      "id": "tooth_1",
+      "label": "tooth 1",
+      "box_2d": [
+        620,
+        290,
+        700,
+        370
+      ]
+    },
+    {
+      "id": "tooth_2",
+      "label": "tooth 2",
+      "box_2d": [
+        620,
+        390,
+        700,
+        470
+      ]
+    },
+    {
+      "id": "tooth_3",
+      "label": "tooth 3",
+      "box_2d": [
+        620,
+        530,
+        700,
+        610
+      ]
+    },
+    {
+      "id": "tooth_4",
+      "label": "tooth 4",
+      "box_2d": [
+        620,
+        630,
+        700,
+        710
+      ]
+    }
+  ],
+  "groups": [
+    {
+      "id": "face",
+      "trigger": "toggle",
+      "control_at": "stem"
+    },
+    {
+      "id": "mouth",
+      "trigger": "press",
+      "control_at": "tooth_4"
+    }
+  ],
+  "lights": [
+    {
+      "at": "left_eye",
+      "color": "orange",
+      "group": "face"
+    },
+    {
+      "at": "right_eye",
+      "color": "orange",
+      "group": "face"
+    },
+    {
+      "at": "nose",
+      "color": "yellow",
+      "group": "face"
+    },
+    {
+      "at": "tooth_1",
+      "color": "orange",
+      "group": "mouth"
+    },
+    {
+      "at": "tooth_2",
+      "color": "orange",
+      "group": "mouth"
+    },
+    {
+      "at": "tooth_3",
+      "color": "orange",
+      "group": "mouth"
+    }
+  ],
+  "notes": [
+    "Asked for 8 lights; a coin cell runs 6 at most, so the mouth has 3."
+  ],
+  "unsupported": [
+    {
+      "ask": "blink",
+      "reason": "Napkin boards have no timer chip, so lights can't blink."
+    }
+  ]
+}

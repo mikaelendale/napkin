@@ -12,6 +12,19 @@ export const PARTS = {
   resistor: { footprint: '0603', pins: { a: 'pin1', b: 'pin2' } }, // back
 } as const
 
+/**
+ * Courtyard of each part in mm, relative to its pcbX/pcbY at rotation 0 (y up).
+ * Measured from built circuit JSON on 5 Dec; the compiler keeps same-side courtyards apart.
+ * The slide switch's lever sticks out on its -y side.
+ */
+export const COURTYARD = {
+  battery: { x0: -15.85, x1: 15.85, y0: -11.1, y1: 10.55 },
+  slide_switch: { x0: -4.4, x1: 4.4, y0: -3.4, y1: 2.45 },
+  pushbutton: { x0: -3.75, x1: 3.75, y0: -2.8, y1: 2.8 },
+  led: { x0: -1.48, x1: 1.48, y0: -0.73, y1: 0.73 },
+  resistor: { x0: -1.48, x1: 1.48, y0: -0.73, y1: 0.73 },
+} as const
+
 /** JLCPCB part per colour. Pass as supplierPartNumbers={{ jlcpcb: [part] }} or tscircuit picks one with reversed pins. */
 export const LED_PART: Record<LedColor, string> = {
   red: 'C2286',
