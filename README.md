@@ -59,11 +59,13 @@ The landing page is at `/` and the app at `/app`.
 
 ### Deploy (Cloud Run)
 
-The `Dockerfile` builds the app and runs `server/index.ts`. Keep the Gemini key in Secret Manager:
+The `Dockerfile` builds the app and runs `server/index.ts`. The Gemini key lives in Secret Manager (`gemini-api-key`). Build the image here, push it, and point Cloud Run at it:
 
 ```sh
-gcloud run deploy napkin --source . --region asia-southeast1 --allow-unauthenticated \
-  --memory 2Gi --cpu 2 --timeout 300 \
+IMG=asia-southeast1-docker.pkg.dev/PROJECT/cloud-run-source-deploy/napkin:$(git rev-parse --short HEAD)
+docker build -t $IMG . && docker push $IMG
+gcloud run deploy napkin --image $IMG --region asia-southeast1 --allow-unauthenticated \
+  --memory 2Gi --cpu 2 --timeout 300 --cpu-boost --min-instances 1 \
   --set-env-vars DESIGNER=mastra,GEMINI_MODEL=gemini-4-neon \
   --set-secrets GEMINI_API_KEY=gemini-api-key:latest,GOOGLE_GENERATIVE_AI_API_KEY=gemini-api-key:latest
 ```
