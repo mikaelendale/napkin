@@ -19,6 +19,12 @@ export type DesignEvent =
   | { type: 'tool'; id: string; name: string; phase: 'start' | 'end'; summary: string; ok?: boolean; detail?: string[] }
   /** The plan so far, while the model is still writing it. Each new draft replaces the last. */
   | { type: 'draft'; spec: DraftSpec }
+  /**
+   * A design round's picture: the board as it would be made from the plan so far (a PNG data URL, at most 60 KB).
+   * Rounds count from 1; a later round replaces the earlier as "the latest". note: the design's one-line intent
+   * (round 1) or what the agent saw wrong with the round before ("ears too small").
+   */
+  | { type: 'preview'; round: number; image: string; note?: string }
   | { type: 'done'; spec: IntentSpec; ms: number }
   | { type: 'error'; message: string }
 

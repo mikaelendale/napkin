@@ -1,5 +1,8 @@
-// DESIGNER=mastra: one Mastra Agent on google/<GEMINI_MODEL>, 3 inline skills, 1 tool (check_design).
-// Photo + note -> load reading-doodles -> draft -> check_design -> (errors: load design-review, fix, check) -> IntentSpec.
+// DESIGNER=mastra: one Mastra Agent on google/<GEMINI_MODEL> that designs in rounds.
+// New design: read the photo -> render_board (the plan is compiled and drawn; the model gets the picture back as an
+// image) -> judge it -> render_board again with fixes (at most 3) -> accept_design(round), whose plan is the answer.
+// Edit: load edit-requests -> check_design (errors: load design-review, fix, check) -> IntentSpec.
+// Every render streams to the app as a draft (the blue edge on the photo moves) and a preview (the board picture).
 import { Agent } from '@mastra/core/agent'
 import { StreamErrorRetryProcessor } from '@mastra/core/processors'
 import { RequestContext } from '@mastra/core/request-context'
@@ -14,6 +17,7 @@ import { INSTRUCTIONS } from '../core/prompts/instructions.js'
 import { SKILLS } from '../core/prompts/skills.js'
 import { IntentSpec } from '../core/schema.js'
 import {
+  DEADLINE_MS,
   DesignError,
   FIXING_LABEL,
   MESSAGES,
@@ -32,6 +36,7 @@ import {
   userText,
   validateInput,
 } from './shared.js'
+import { MAX_ROUNDS, renderRound, type Round } from './rounds.js'
 
 const CheckOutput = z.object({ ok: z.boolean(), errors: z.array(z.string()), warnings: z.array(z.string()) })
 
@@ -48,6 +53,93 @@ const checkDesignTool = createTool({
     const aspect = ctx?.requestContext?.get('imageAspect' as never)
     return checkDesign(draft, { imageAspect: typeof aspect === 'number' ? aspect : undefined })
   },
+})
+
+/** Per design request: the photo and the rounds drawn so far. Shared by the tools through the request context. */
+export type RoundState = { image?: string; aspect?: number; rounds: Round[]; apiKey?: string }
+export const newRoundState = (image?: string, aspect?: number): RoundState => ({ image, aspect, rounds: [] })
+
+const roundState = (ctx: unknown): RoundState => {
+  const st = (ctx as { requestContext?: { get(k: string): unknown } } | undefined)?.requestContext?.get('rounds' as never)
+  return (st as RoundState | undefined) ?? newRoundState()
+}
+
+/** What render_board returns to the stream (the model reads only `report` and the picture, via toModelOutput). */
+export type RenderResult = Omit<Round, 'spec'> & { spec?: unknown; left: number }
+
+const RenderInput = z
+  .object({
+    review: z
+      .string()
+      .optional()
+      .describe('From the second render on: what was wrong with the last picture, under 10 plain words ("ears too small")'),
+  })
+  .extend(IntentSpec.shape)
+
+export const renderBoardTool = createTool({
+  id: 'render_board',
+  description:
+    'Build the board from a full IntentSpec (design included) and look at it: returns a picture of your photo with the designed edge beside the board as it will be made, its size, fit and any rule problems. ' +
+    `At most ${MAX_ROUNDS} renders per design.`,
+  inputSchema: RenderInput,
+  execute: async (input, ctx): Promise<RenderResult> => {
+    const st = roundState(ctx)
+    const { review, ...spec } = input as z.infer<typeof RenderInput>
+    if (st.rounds.length >= MAX_ROUNDS) {
+      const ok = st.rounds.filter((r) => r.ok).map((r) => r.round)
+      return {
+        round: st.rounds.length,
+        ok: false,
+        errors: [],
+        warnings: [],
+        left: 0,
+        summary: 'No renders left',
+        report: `No renders left. Call accept_design with the best round${ok.length ? ` (rounds that pass the rules: ${ok.join(', ')})` : ''}.`,
+      }
+    }
+    const round = st.rounds.length + 1
+    const r = await renderRound(spec, { image: st.image, aspect: st.aspect, round, review })
+    st.rounds.push(r)
+    const left = MAX_ROUNDS - round
+    const next = r.ok
+      ? left
+        ? `Judge the picture. If every line passes, call accept_design({ round: ${round} }); otherwise render_board again (${left} left).`
+        : `That was the last render: call accept_design with the best round that passes the rules.`
+      : left
+        ? `Fix the rule problems and render_board again (${left} left).`
+        : `That was the last render. Call accept_design with a round that passes the rules, if any.`
+    return { ...r, report: `${r.report}\n${next}`, left }
+  },
+  toModelOutput: (output: unknown) => {
+    const out = output as RenderResult
+    return {
+    type: 'content',
+    value: [
+      { type: 'text', text: out.report },
+      ...(out.png ? [{ type: 'image-data', data: out.png, mediaType: 'image/png' }] : []),
+    ],
+    }
+  },
+})
+
+const AcceptInput = z.object({
+  round: z.number().int().min(1).describe('the round to build'),
+  why: z.string().optional().describe('under 10 plain words: why this round is right'),
+})
+export type AcceptResult = { accepted: boolean; round: number; why?: string; spec?: unknown; message: string }
+
+export const acceptDesignTool = createTool({
+  id: 'accept_design',
+  description: 'Finish: build the board from one of your rendered rounds. Only a round with no rule problems can be accepted.',
+  inputSchema: AcceptInput,
+  execute: async ({ round, why }, ctx): Promise<AcceptResult> => {
+    const st = roundState(ctx)
+    const r = st.rounds.find((x) => x.round === round)
+    if (!r?.spec) return { accepted: false, round, message: `There is no rendered round ${round}. Rounds so far: ${st.rounds.map((x) => x.round).join(', ') || 'none'}.` }
+    if (!r.ok) return { accepted: false, round, message: `Round ${round} has rule problems: ${r.errors.join(' ')} Fix them with render_board first.` }
+    return { accepted: true, round, ...(why ? { why } : {}), spec: r.spec, message: `Round ${round} accepted.` }
+  },
+  toModelOutput: (output: unknown) => ({ type: 'text', value: (output as AcceptResult).message }),
 })
 
 /**
@@ -71,7 +163,7 @@ function getAgent(apiKey: string): Agent {
       instructions: INSTRUCTIONS,
       model: { id: `google/${MODEL}` as const, apiKey },
       errorProcessors: [noProviderRetries()],
-      tools: { check_design: checkDesignTool },
+      tools: { render_board: renderBoardTool, accept_design: acceptDesignTool, check_design: checkDesignTool },
       skills: Object.entries(SKILLS).map(([name, s]) =>
         createSkill({ name, description: s.description, instructions: s.body }),
       ),
@@ -106,9 +198,15 @@ export type TraceState = {
   drafts: Map<string, unknown>
   /** The latest draft check_design passed. */
   approved?: unknown
+  /** Rounds render_board drew, in order. */
+  rounds: { round: number; ok: boolean; spec?: unknown }[]
+  /** The plan of the round accept_design accepted: the answer. */
+  accepted?: unknown
+  /** After this time (ms since epoch), a design with a round that passes stops and builds it. */
+  softStopAt?: number
 }
 
-export const newTraceState = (edit = false): TraceState => ({ drafted: false, edit, drafts: new Map() })
+export const newTraceState = (edit = false): TraceState => ({ drafted: false, edit, drafts: new Map(), rounds: [] })
 
 /** Live output state for one design (shared by both turns): thought joining and draft throttling. */
 export type LiveState = {
@@ -121,6 +219,11 @@ export type LiveState = {
   skills: Map<string, string>
   /** The last draft sent, as JSON: a partial that adds nothing usable is not sent again. */
   lastDraft: string
+  /** render_board calls so far, and each call's round number by tool call id. */
+  renders: number
+  renderRounds: Map<string, number>
+  /** Each round's note for its preview: the design's intent (round 1) or the review that led to it. */
+  notes: Map<number, string>
 }
 export const newLiveState = (): LiveState => ({
   thoughts: new ThoughtJoiner(),
@@ -130,7 +233,15 @@ export const newLiveState = (): LiveState => ({
   ids: 0,
   skills: new Map(),
   lastDraft: '',
+  renders: 0,
+  renderRounds: new Map(),
+  notes: new Map(),
 })
+
+/** Work-log lines for the design rounds. */
+export const renderStartSummary = (round: number) => (round === 1 ? 'Drawing the board · round 1' : `Redrawing · round ${round}`)
+export const renderEndSummary = (round: number) => (round === 1 ? 'Drew the board · round 1' : `Redrew · round ${round}`)
+const shortNote = (s: string, max = 90) => (s.length > max ? `${s.slice(0, max - 1).trimEnd()}…` : s)
 
 /** Drafts from the streamed answer, at most this often. */
 export const DRAFT_EVERY_MS = 100
@@ -165,6 +276,33 @@ export function liveForChunk(chunk: Chunk, live: LiveState, trace: TraceState, n
       }
       if (p.toolName === 'skill_read' || p.toolName === 'skill_search')
         return [{ type: 'tool', id: id(), name: p.toolName, phase: 'start', summary: p.toolName === 'skill_read' ? 'Reading a skill file' : 'Searching the skills' }]
+      if (p.toolName === 'render_board') {
+        const out: DesignEvent[] = []
+        const callId = id()
+        const round = ++live.renders
+        live.renderRounds.set(callId, round)
+        const draft = cleanDraft(p.args)
+        if (draft) {
+          live.lastDraftAt = now
+          live.lastDraft = JSON.stringify(draft)
+          out.push({ type: 'draft', spec: draft })
+        }
+        const review = typeof p.args?.review === 'string' ? p.args.review.trim() : ''
+        const intent = typeof p.args?.design?.intent === 'string' ? p.args.design.intent.trim() : ''
+        if (round > 1 && review) {
+          const look = `Looked at it: ${shortNote(review)}`
+          out.push({ type: 'tool', id: `${callId}-review`, name: 'review', phase: 'start', summary: look })
+          out.push({ type: 'tool', id: `${callId}-review`, name: 'review', phase: 'end', summary: look, ok: true })
+        }
+        const note = round > 1 ? review : intent
+        if (note) live.notes.set(round, shortNote(note, 120))
+        out.push({ type: 'tool', id: callId, name: 'render_board', phase: 'start', summary: renderStartSummary(round) })
+        return out
+      }
+      if (p.toolName === 'accept_design') {
+        const round = Number(p.args?.round)
+        return [{ type: 'tool', id: id(), name: 'accept_design', phase: 'start', summary: Number.isFinite(round) ? `Choosing round ${round}` : 'Choosing a round' }]
+      }
       if (p.toolName === 'check_design') {
         const out: DesignEvent[] = []
         const draft = cleanDraft(p.args)
@@ -187,6 +325,39 @@ export function liveForChunk(chunk: Chunk, live: LiveState, trace: TraceState, n
       }
       if (p.toolName === 'skill_read' || p.toolName === 'skill_search')
         return [{ type: 'tool', id: id(), name: p.toolName, phase: 'end', summary: p.toolName === 'skill_read' ? 'Read a skill file' : 'Searched the skills', ok: true }]
+      if (p.toolName === 'render_board') {
+        const callId = id()
+        const r = p.result as RenderResult | undefined
+        const round = live.renderRounds.get(callId) ?? r?.round ?? live.renders
+        if (!r || typeof r.ok !== 'boolean') return [{ type: 'tool', id: callId, name: 'render_board', phase: 'end', summary: 'The render gave no result', ok: false }]
+        if (r.left === 0 && !r.preview && r.summary === 'No renders left')
+          return [{ type: 'tool', id: callId, name: 'render_board', phase: 'end', summary: 'No renders left', ok: false }]
+        const out: DesignEvent[] = [
+          {
+            type: 'tool',
+            id: callId,
+            name: 'render_board',
+            phase: 'end',
+            summary: `${renderEndSummary(round)}: ${r.summary}`,
+            ok: r.ok,
+            ...(r.ok ? {} : { detail: r.errors.slice(0, 4) }),
+          },
+        ]
+        if (r.preview) {
+          const note = live.notes.get(round)
+          out.push({ type: 'preview', round, image: r.preview, ...(note ? { note } : {}) })
+        }
+        return out
+      }
+      if (p.toolName === 'accept_design') {
+        const r = p.result as AcceptResult | undefined
+        if (!r) return [{ type: 'tool', id: id(), name: 'accept_design', phase: 'end', summary: 'No round chosen', ok: false }]
+        return [
+          r.accepted
+            ? { type: 'tool', id: id(), name: 'accept_design', phase: 'end', summary: `Chose round ${r.round}${r.why ? `: ${shortNote(r.why)}` : ''}`, ok: true }
+            : { type: 'tool', id: id(), name: 'accept_design', phase: 'end', summary: `Round ${r.round} can't be built yet`, ok: false, detail: [shortNote(r.message, 160)] },
+        ]
+      }
       if (p.toolName === 'check_design') {
         const r = CheckOutput.safeParse(p.result)
         if (!r.success) return [{ type: 'tool', id: id(), name: 'check_design', phase: 'end', summary: 'The check gave no result', ok: false }]
@@ -240,6 +411,18 @@ export function labelsForChunk(chunk: Chunk, state: TraceState): string[] {
         const name = p.args?.name ?? p.args?.skill ?? p.args?.skillName
         return [name ? `Loaded ${name}` : 'Loaded a skill']
       }
+      if (p.toolName === 'render_board') {
+        const r = p.result as RenderResult | undefined
+        if (!r || typeof r.ok !== 'boolean' || (r.left === 0 && r.summary === 'No renders left')) return []
+        state.drafted = true
+        state.rounds.push({ round: r.round, ok: r.ok, ...(r.spec !== undefined ? { spec: r.spec } : {}) })
+        return [`Round ${r.round}: ${r.summary}`]
+      }
+      if (p.toolName === 'accept_design') {
+        const r = p.result as AcceptResult | undefined
+        if (r?.accepted && r.spec !== undefined) state.accepted = r.spec
+        return r?.accepted ? [`Accepted round ${r.round}`] : []
+      }
       if (p.toolName === 'skill_read') return ['Read a skill file']
       if (p.toolName === 'skill_search') return ['Searched the skills']
       if (p.toolName === 'check_design') {
@@ -282,14 +465,29 @@ async function* turn(
     // Live events first (the tool row starts before its step label lands), then the plain step labels.
     for (const event of liveForChunk(chunk, live, state)) yield event
     for (const label of labelsForChunk(chunk, state)) yield { type: 'step', label }
-    if (state.approved !== undefined && IntentSpec.safeParse(state.approved).success) {
-      answer = state.approved
+    // accept_design ends a design; so does check_design passing a draft (an edit's last step).
+    const done = [state.accepted, state.approved].find((v) => v !== undefined && IntentSpec.safeParse(v).success)
+    if (done !== undefined) {
+      answer = done
       stop.abort()
+      break
+    }
+    // Out of time for more rounds: build the last round that passes.
+    const best = bestRound(state)
+    if (state.softStopAt !== undefined && best && Date.now() > state.softStopAt) {
+      answer = best.spec
+      stop.abort()
+      yield { type: 'step', label: `Out of time for more rounds: building round ${best.round}` }
       break
     }
   }
   if (signal.aborted) throw signal.reason
-  return answer ?? (await objectPromise)
+  return answer ?? (await objectPromise) ?? bestRound(state)?.spec
+}
+
+/** The last rendered round that passes every rule. */
+function bestRound(state: TraceState) {
+  return [...state.rounds].reverse().find((r) => r.ok && IntentSpec.safeParse(r.spec).success)
 }
 
 /**
@@ -303,6 +501,7 @@ export async function* designWith(input: DesignInput, stream: StreamFn, signal: 
   const step = (label: string): DesignEvent => ((last = label), { type: 'step', label })
 
   const state = newTraceState(Boolean(input.current))
+  state.softStopAt = t0 + SOFT_STOP_MS
   const live = newLiveState()
   let answer: unknown
   for (const it = turn(stream, messages, signal, state, live); ; ) {
@@ -339,15 +538,28 @@ export async function* designWith(input: DesignInput, stream: StreamFn, signal: 
   yield { type: 'done', spec: parsed.data, ms: Date.now() - t0 }
 }
 
+/**
+ * Time for the whole design. Rounds take longer than one draft (each is a model step of ~5 to 10 s), so the Mastra
+ * designer gets more than the direct one; api/design.ts allows 120 s.
+ */
+export const ROUNDS_DEADLINE_MS = Number(process.env.GEMINI_ROUNDS_DEADLINE_MS) || Math.max(DEADLINE_MS, 100_000)
+/** After this long, a design that has a round passing every rule stops and builds it rather than draw another. */
+export const SOFT_STOP_MS = Math.min(70_000, ROUNDS_DEADLINE_MS * 0.7)
+/** Model steps per turn: up to 3 renders, an accept, and room for a skill load or a check. */
+const MAX_STEPS = 8
+
 const streamFor =
-  (apiKey: string, aspect?: number): StreamFn =>
+  (apiKey: string, rounds: RoundState): StreamFn =>
   (messages, signal) =>
     getAgent(apiKey).stream(messages as never, {
-      maxSteps: 6,
+      maxSteps: MAX_STEPS,
       structuredOutput: { schema: IntentSpec, jsonPromptInjection: 'auto' },
       abortSignal: signal,
       providerOptions,
-      ...(aspect ? { requestContext: new RequestContext([['imageAspect', aspect]]) } : {}),
+      requestContext: new RequestContext<unknown>([
+        ['rounds', rounds],
+        ...(rounds.aspect ? ([['imageAspect', rounds.aspect]] as [string, unknown][]) : []),
+      ]),
     }) as never
 
 export const mastraDesigner: Designer = {
@@ -355,6 +567,10 @@ export const mastraDesigner: Designer = {
     const t0 = Date.now()
     validateInput(input)
     const aspect = imageAspect(input.image)
-    yield* resilient(({ apiKey, signal }) => designWith(input, streamFor(apiKey, aspect), signal, t0))
+    yield* resilient(
+      // a retry with the backup key starts its rounds afresh
+      ({ apiKey, signal }) => designWith(input, streamFor(apiKey, newRoundState(input.image, aspect)), signal, t0),
+      ROUNDS_DEADLINE_MS,
+    )
   },
 }

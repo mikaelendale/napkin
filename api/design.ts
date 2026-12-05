@@ -4,7 +4,8 @@ import type { DesignEvent, DesignInput } from '../core/designer.js'
 import { pickDesigner } from '../designers/index.js'
 import { toDesignError } from '../designers/shared.js'
 
-export const maxDuration = 60
+// The Mastra designer draws up to 3 rounds (designers/mastra.ts ROUNDS_DEADLINE_MS is 100 s).
+export const maxDuration = 120
 
 export async function POST(request: Request): Promise<Response> {
   let input: DesignInput

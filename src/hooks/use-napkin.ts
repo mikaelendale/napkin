@@ -121,8 +121,11 @@ const initial: NapkinState = {
 /** A clean state for a new run, keeping what belongs to the browser rather than the run. */
 const fresh = (s: NapkinState): NapkinState => ({ ...initial, lastGood: s.lastGood, look: s.look })
 
-/** Over this, the agent is treated as failed (the plan's limit is 30 s; real runs take 8 to 22 s). */
-const AGENT_TIMEOUT_MS = 45_000
+/**
+ * Over this, the agent is treated as failed. The Mastra designer draws up to 3 rounds (typically 25 to 45 s) and the
+ * server gives up at 100 s (designers/mastra.ts ROUNDS_DEADLINE_MS), so the page waits a little longer than that.
+ */
+const AGENT_TIMEOUT_MS = 110_000
 const REPLAY_SPEED = 1.5
 const FALLBACK_SPEED = 2.5
 /** A saved board's build log plays back over about this long before the board shows. */

@@ -14,8 +14,11 @@ export type ToolEntry = { id: string; name: string; summary: string; at: number;
 /** One recorded event of a run: at = ms since the agent started. Saved with a run so a replay can play it back. */
 export type TimedEvent = { at: number; e: DesignEvent }
 
-/** The part of the page state the agent's events drive. */
-export type LiveSlice = { steps: Step[]; thought: Thought; tools: ToolEntry[]; draft?: DraftSpec }
+/** One design round's picture (a 'preview' event): the board the agent drew and looked at. at = ms since the agent started. */
+export type DesignRound = { round: number; image: string; note?: string; at: number }
+
+/** The part of the page state the agent's events drive. rounds: the design rounds so far, oldest first. */
+export type LiveSlice = { steps: Step[]; thought: Thought; tools: ToolEntry[]; draft?: DraftSpec; rounds?: DesignRound[] }
 
 export const EMPTY_LIVE: LiveSlice = { steps: [], thought: { text: '' }, tools: [], draft: undefined }
 
@@ -60,6 +63,13 @@ export function applyDesignEvent<S extends LiveSlice>(s: S, e: DesignEvent, at: 
     case 'draft': {
       const draft = cleanDraft(e.spec)
       return draft ? { ...s, draft, thought: closeThought(s.thought, at) } : s
+    }
+    case 'preview': {
+      if (!e.image) return s
+      // Round 1 starts a new design's rounds (a later run, or a change that redraws); a repeated round replaces its picture.
+      const before = e.round <= 1 ? [] : (s.rounds ?? []).filter((r) => r.round !== e.round)
+      const round: DesignRound = { round: e.round, image: e.image, ...(e.note ? { note: e.note } : {}), at }
+      return { ...s, rounds: [...before, round].sort((a, b) => a.round - b.round) }
     }
     case 'done':
       return {
