@@ -16,7 +16,8 @@ export const Verdict = z.object({
   art: z.number().int().min(1).max(10).describe('do the white lines finish the character: few, confident, balanced, clear of the edge and the parts'),
   parts: z.number().int().min(1).max(10).describe('lights where the product glows, evenly spaced and balanced; the control where it makes sense'),
   score: z.number().int().min(1).max(10).describe('overall: would a product designer ship this board as it is'),
-  fixes: z.array(z.string()).max(3).describe('the most important changes, each under 12 plain words, most important first; empty if it is ready'),
+  // No max here: a fourth fix would fail the whole verdict (Mastra rejects output that breaks the schema). Trimmed below.
+  fixes: z.array(z.string()).describe('up to 3 most important changes, each under 12 plain words, most important first; empty if it is ready'),
 })
 export type Verdict = z.infer<typeof Verdict>
 
@@ -27,6 +28,7 @@ Score it 1 to 10 on each line, then overall:
 - art: a few confident lines that finish the character (eyes, a smile, a filament, panel lines). Crude boxes, clutter, lines crossing lights or running off the edge, or a copy of the scribbles cost points. Missing art that the product obviously needs costs points.
 - parts: lights where the product glows, spaced evenly and balanced; the control placed sensibly; nothing crammed against the edge.
 - score: overall. 9 to 10 means a designer would ship it as it is. 7 to 8 is good with small flaws. 6 or less needs another round.
+The board must come from this drawing: a stock object the drawing doesn't show (a computer or a gadget for a plain circuit sketch) scores 4 or less overall, whatever its polish; say what in the drawing it should be built from instead.
 Be honest and specific; most first attempts score 4 to 6. fixes: the changes that would raise the score most, in plain words a designer can act on ("make the ears twice as tall", "space the four lights evenly", "draw the keyboard as three rows of short lines").`
 
 const critics = new Map<string, Agent>()
@@ -63,7 +65,7 @@ export async function critique(apiKey: string, png: string, intent: string | und
       } as never,
     )
     const parsed = Verdict.safeParse((res as { object?: unknown }).object)
-    return parsed.success ? parsed.data : undefined
+    return parsed.success ? { ...parsed.data, fixes: parsed.data.fixes.slice(0, 3) } : undefined
   } catch (err) {
     console.error('[critic] no verdict:', err instanceof Error ? err.message : err)
     return undefined
