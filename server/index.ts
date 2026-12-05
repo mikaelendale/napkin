@@ -15,6 +15,8 @@ type Handler = (request: Request) => Response | Promise<Response>
 const ROUTES: Record<string, Record<string, unknown>> = { design, health, transcribe }
 const DIST = path.resolve(import.meta.dirname, '..', 'dist')
 const PORT = Number(process.env.PORT) || 8080
+/** The most one response sends of a file: 8 MiB. */
+const RANGE_MAX = 8 * 1024 * 1024
 
 const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -82,7 +84,25 @@ function sendFile(file: string, req: IncomingMessage, res: ServerResponse) {
     res.end(req.method === 'HEAD' ? undefined : body)
     return
   }
-  res.writeHead(200, { ...headers, 'content-length': String(statSync(file).size) })
+  const size = statSync(file).size
+  headers['accept-ranges'] = 'bytes'
+  // Video players ask for parts (Safari will not play without them). A part is at most RANGE_MAX: Cloud Run will not
+  // send one response over 32 MiB unless it streams, and players ask again for the rest.
+  const range = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers.range ?? ''))
+  if (range && (range[1] || range[2])) {
+    const start = range[1] ? Number(range[1]) : Math.max(0, size - Number(range[2]))
+    const end = Math.min(range[1] && range[2] ? Number(range[2]) : size - 1, start + RANGE_MAX - 1, size - 1)
+    if (start >= size || start > end) {
+      res.writeHead(416, { 'content-range': `bytes */${size}` }).end()
+      return
+    }
+    res.writeHead(206, { ...headers, 'content-range': `bytes ${start}-${end}/${size}`, 'content-length': String(end - start + 1) })
+    if (req.method === 'HEAD') res.end()
+    else createReadStream(file, { start, end }).pipe(res)
+    return
+  }
+  // A big file goes out chunked (no length), which Cloud Run streams instead of refusing.
+  res.writeHead(200, size > RANGE_MAX ? headers : { ...headers, 'content-length': String(size) })
   if (req.method === 'HEAD') res.end()
   else createReadStream(file).pipe(res)
 }
