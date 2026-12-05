@@ -151,7 +151,14 @@ async function runOne(file: string): Promise<E2EResult> {
     try {
       for await (const e of pickDesigner(designerArg).run({ image: dataUrl(file) }) as AsyncIterable<DesignEvent>) {
         if (e.type === 'step') r.steps.push(e.label)
-        else if (e.type === 'done') r.spec = e.spec
+        else if (e.type === 'tool' && e.phase === 'end' && process.env.E2E_VERBOSE)
+          console.log(`  ${((performance.now() - ta) / 1000).toFixed(1)}s ${e.name}: ${e.summary}`)
+        else if (e.type === 'preview' && process.env.PREVIEW_DIR) {
+          // Each design round's picture, as the model saw it: PREVIEW_DIR=dir pnpm e2e ...
+          const m = /^data:image\/(\w+);base64,(.*)$/.exec(e.image)
+          if (m) writeFileSync(`${process.env.PREVIEW_DIR}/${name}-r${e.round}.${m[1]}`, Buffer.from(m[2], 'base64'))
+          console.log(`  round ${e.round}${e.note ? `: ${e.note}` : ''}`)
+        } else if (e.type === 'done') r.spec = e.spec
         else if (e.type === 'error') r.failure = `designer: ${e.message}`
       }
     } catch (err) {

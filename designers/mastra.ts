@@ -36,6 +36,7 @@ import {
   userText,
   validateInput,
 } from './shared.js'
+import { CRITIC_PASS, critique, verdictLine, verdictReport } from './critic.js'
 import { MAX_ROUNDS, renderRound, type Round } from './rounds.js'
 
 const CheckOutput = z.object({ ok: z.boolean(), errors: z.array(z.string()), warnings: z.array(z.string()) })
@@ -99,16 +100,26 @@ export const renderBoardTool = createTool({
     }
     const round = st.rounds.length + 1
     const r = await renderRound(spec, { image: st.image, aspect: st.aspect, round, review })
+    // Fresh eyes: the critic agent scores the picture against the rubric. The designer can't wave its own round through.
+    if (r.ok && r.png && st.apiKey) {
+      const intent = (spec as { design?: { intent?: string } }).design?.intent
+      const verdict = await critique(st.apiKey, r.png, intent, (ctx as { abortSignal?: AbortSignal } | undefined)?.abortSignal)
+      if (verdict) r.critic = verdict
+    }
     st.rounds.push(r)
     const left = MAX_ROUNDS - round
+    const passes = !r.critic || r.critic.score >= CRITIC_PASS
     const next = r.ok
       ? left
-        ? `Judge the picture. If every line passes, call accept_design({ round: ${round} }); otherwise render_board again (${left} left).`
+        ? passes
+          ? `Judge the picture with the critic's notes. If every line passes, call accept_design({ round: ${round} }); otherwise render_board again (${left} left).`
+          : `The critic scored this ${r.critic!.score}/10; a round needs ${CRITIC_PASS} to be accepted. Make the critic's fixes (rethink the silhouette if it scored low, don't just nudge numbers) and render_board again (${left} left).`
         : `That was the last render: call accept_design with the best round that passes the rules.`
       : left
         ? `Fix the rule problems and render_board again (${left} left).`
         : `That was the last render. Call accept_design with a round that passes the rules, if any.`
-    return { ...r, report: `${r.report}\n${next}`, left }
+    const critic = r.critic ? `\n${verdictReport(r.critic)}` : ''
+    return { ...r, report: `${r.report}${critic}\n${next}`, left }
   },
   toModelOutput: (output: unknown) => {
     const out = output as RenderResult
@@ -137,6 +148,12 @@ export const acceptDesignTool = createTool({
     const r = st.rounds.find((x) => x.round === round)
     if (!r?.spec) return { accepted: false, round, message: `There is no rendered round ${round}. Rounds so far: ${st.rounds.map((x) => x.round).join(', ') || 'none'}.` }
     if (!r.ok) return { accepted: false, round, message: `Round ${round} has rule problems: ${r.errors.join(' ')} Fix them with render_board first.` }
+    if (r.critic && r.critic.score < CRITIC_PASS && st.rounds.length < MAX_ROUNDS)
+      return {
+        accepted: false,
+        round,
+        message: `The critic scored round ${round} ${r.critic.score}/10 and a round needs ${CRITIC_PASS}. Use your remaining renders: ${r.critic.fixes.join('; ') || 'improve the silhouette and art'}.`,
+      }
     return { accepted: true, round, ...(why ? { why } : {}), spec: r.spec, message: `Round ${round} accepted.` }
   },
   toModelOutput: (output: unknown) => ({ type: 'text', value: (output as AcceptResult).message }),
@@ -343,8 +360,18 @@ export function liveForChunk(chunk: Chunk, live: LiveState, trace: TraceState, n
             ...(r.ok ? {} : { detail: r.errors.slice(0, 4) }),
           },
         ]
+        if (r.critic)
+          out.push({
+            type: 'tool',
+            id: `${callId}-critic`,
+            name: 'critic',
+            phase: 'end',
+            summary: `Critic: ${verdictLine(r.critic)}`,
+            ok: r.critic.score >= CRITIC_PASS,
+            ...(r.critic.fixes.length > 1 ? { detail: r.critic.fixes.slice(1) } : {}),
+          })
         if (r.preview) {
-          const note = live.notes.get(round)
+          const note = r.critic ? verdictLine(r.critic) : live.notes.get(round)
           out.push({ type: 'preview', round, image: r.preview, ...(note ? { note } : {}) })
         }
         return out
@@ -550,8 +577,9 @@ const MAX_STEPS = 8
 
 const streamFor =
   (apiKey: string, rounds: RoundState): StreamFn =>
-  (messages, signal) =>
-    getAgent(apiKey).stream(messages as never, {
+  (messages, signal) => {
+    rounds.apiKey = apiKey // the critic runs on the same key
+    return getAgent(apiKey).stream(messages as never, {
       maxSteps: MAX_STEPS,
       structuredOutput: { schema: IntentSpec, jsonPromptInjection: 'auto' },
       abortSignal: signal,
@@ -561,6 +589,7 @@ const streamFor =
         ...(rounds.aspect ? ([['imageAspect', rounds.aspect]] as [string, unknown][]) : []),
       ]),
     }) as never
+  }
 
 export const mastraDesigner: Designer = {
   async *run(input: DesignInput): AsyncIterable<DesignEvent> {

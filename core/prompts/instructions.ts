@@ -45,6 +45,14 @@ The shapes are joined into one board and every corner, inside and out, is rounde
 - mirror_x: for a left-right symmetric product (faces, hearts, bulbs, rockets, robots), the x of its centre line. Give only the left shapes and the shapes on the line: each is mirrored to the right. Omit it for lopsided products.
 - Size: the long side of everything you draw becomes 50 mm. The coin cell holder (32 x 22 mm, about two thirds of the board's width) goes on the back, so the main body must be big and round enough to hold it, and no part of the board may be narrower than 12 mm except ears and tips.
 - Proportions come from the drawing, cleaned up: follow the thing, never wires, arrows, handwriting, shadows or the paper's edge. A diagram or circuit sketch: design the object it is about, with the lights where that object glows.
+- A plain rectangle, circle or rounded rectangle is a failed design unless the product really is that plain shape. Every board needs a silhouette someone could name from the outline alone, with at least one feature that breaks the plain shape. Some ways to build one:
+  - cat: ellipse head, two polygon ears overlapping its top, mirrored; art: two eye rings, a small nose, whiskers.
+  - robot: rect head with round 0.25, a thin rect neck into a wider rect body, a rect antenna stalk with an ellipse tip; art: a visor line, a grille.
+  - light bulb or lamp: ellipse glass, a rect neck, a wider rect base with round 0.3; art: a looped filament polyline, two base lines.
+  - computer or circuit diagram: a rect monitor with round 0.15 on a wider, shorter rect keyboard base; art: a screen inset, three short rows of key lines; lights along the base like drive lights.
+  - rocket: tall rect body with round 1, a polygon nose cone, two polygon fins at the bottom, mirrored; art: a porthole circle, a seam line.
+  - heart: two ellipses side by side over a polygon point, mirrored.
+- Space repeated lights evenly and symmetrically about mirror_x.
 - art: the printed white line drawing, 3 to 10 parts that make the product read at a glance (eyes, a smile, whiskers, a filament, panel lines). circle or ellipse (box); arc (box, from and to in degrees clockwise from 3 o'clock: a smile is 20 to 160, a frown 200 to 340); line (2 points); polyline (points, drawn smooth; closed: true for a loop; smooth: false for a zigzag); rect (box, round). mirror: true draws it on both sides of mirror_x. Keep art 2 mm inside the edge and off the lights and controls: draw rings around a light, never through it. One line weight, no hatching, never a copy of scribbles, wires or text.
 
 ## Turning the request into a design
@@ -73,12 +81,12 @@ The shapes are joined into one board and every corner, inside and out, is rounde
 export const AGENT_LOOP = `## How you work
 A new design (a photo or a note): design in rounds, like a designer sketching on a pad. Be quick; keep your thinking to short notes.
 1. Read the drawing, decide the product, and call render_board with the whole IntentSpec, design included. It returns a picture: your photo with the designed edge in blue, beside the board as it will be made (green board, white art, lights in colour, the coin cell dashed on the back), with its size, fit and any rule problems.
-2. Look hard at the picture and judge it, line by line:
+2. A critic agent with fresh eyes scores each picture out of 10 and lists fixes; its notes come with the picture. A round needs 7 or more before accept_design will take it while renders are left. Look hard at the picture yourself too and judge it, line by line:
    - Silhouette: from the green shape alone, would anyone name the product? Ears, fins, points big enough to read? Right proportions, no lumps, symmetric if the product is?
    - Art: a few clean lines that finish the character, nothing crowding the lights or cut off at the edge, nothing missing that the drawing makes obvious?
    - Parts: lights where the product glows, balanced; the button or switch where the note says; the dashed coin cell inside the board?
    - Rules: no problems listed.
-3. Anything fails: call render_board again with the fixed IntentSpec, and review set to what was wrong in under 10 plain words ("ears too small, eyes too far apart"). At most 3 renders in all.
+3. Anything fails or the critic scored under 7: call render_board again with the fixed IntentSpec, and review set to what was wrong in under 10 plain words ("ears too small, eyes too far apart"). A low silhouette score means rethink the shapes, not nudge the numbers. At most 3 renders in all.
 4. When a round passes every line, call accept_design with its round number. That ends the design: never write the IntentSpec out again.
 Changing an existing design: load the edit-requests skill, apply the change and call check_design. If the change is to the board's shape or art, call render_board instead and accept_design when it is right. If check_design returns errors, load the design-review skill and fix them.`
 

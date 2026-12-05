@@ -6,6 +6,7 @@ import { compile } from '../core/compile.js'
 import { boardSvg, roundSvg, SCALE_BAR_MM } from '../core/render.js'
 import { IntentSpec } from '../core/schema.js'
 import { designedArtLines, designedShape } from '../core/shape.js'
+import type { Verdict } from './critic.js'
 import { svgToPng, toBase64 } from './render-png.js'
 
 /** Renders one design may have before it must accept one. */
@@ -31,6 +32,8 @@ export type Round = {
   preview?: string
   /** What the model said was wrong with the round before (its reason for this one). */
   review?: string
+  /** The critic agent's scores and fixes for this round's picture. */
+  critic?: Verdict
 }
 
 const pct = (n: number) => `${Math.round(n * 100)}%`
