@@ -1,0 +1,42 @@
+{
+  "theme": "switched led circuit",
+  "shape": {
+    "kind": "rounded_rect",
+    "box_2d": [
+      100,
+      100,
+      900,
+      900
+    ]
+  },
+  "landmarks": [],
+  "groups": [],
+  "lights": [],
+  "notes": [],
+  "unsupported": [],
+  "circuit": {
+    "title": "Switched LED Circuit",
+    "summary": "A simple series circuit powered by a 3V battery that lights a yellow LED through a 150Ω resistor when the SPST switch is closed.",
+    "code": "export default () => (\n  <board>\n    <battery name=\"B1\" voltage=\"3V\" footprint=\"pinrow2\" schX={0} schY={2} />\n    <resistor name=\"R1\" resistance=\"150\" footprint=\"0805\" schX={-3} schY={0.5} schRotation={90} />\n    <led name=\"D1\" color=\"yellow\" footprint=\"0805\" schX={-2} schY={-1.5} />\n    <switch name=\"SW1\" spst footprint=\"pinrow2\" schX={2} schY={-1.5} />\n    <trace from=\".B1 > .pos\" to=\".R1 > .pin1\" />\n    <trace from=\".R1 > .pin2\" to=\".D1 > .anode\" />\n    <trace from=\".D1 > .cathode\" to=\".SW1 > .pin1\" />\n    <trace from=\".SW1 > .pin2\" to=\".B1 > .neg\" />\n  </board>\n)\n",
+    "parts": [
+      {
+        "ref": "B1",
+        "kind": "battery"
+      },
+      {
+        "ref": "R1",
+        "kind": "resistor",
+        "value": "150Ω"
+      },
+      {
+        "ref": "D1",
+        "kind": "LED",
+        "value": "yellow"
+      },
+      {
+        "ref": "SW1",
+        "kind": "switch"
+      }
+    ]
+  }
+}

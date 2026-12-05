@@ -4,6 +4,7 @@
 import { designedBoard } from './compile.js'
 import { insidePolygon, narrowestNeck, type Pt } from './outline.js'
 import { designedArtLines, designedShape, invalidArt } from './shape.js'
+import { uprightSpec } from './tilt.js'
 import { IntentSpec, LIMITS, type Box2D, type Group } from './schema.js'
 
 export type CheckResult = { ok: boolean; errors: string[]; warnings: string[] }
@@ -78,9 +79,16 @@ export function checkDesign(input: unknown, opts: CheckOptions = {}): CheckResul
     return { ok: false, errors, warnings: [] }
   }
 
-  const spec = parsed.data
+  // A design drawn upright over a turned drawing is checked in its upright frame (core/tilt.ts).
+  const spec = uprightSpec(parsed.data, opts.imageAspect ?? 1)
   const errors: string[] = []
   const warnings: string[] = []
+  // A real circuit (a drawn schematic) was built and checked by build_circuit; the light-up rules don't apply.
+  if (spec.circuit) {
+    if (!/<board[\s>]/.test(spec.circuit.code)) errors.push('circuit.code has no <board>. Build it with build_circuit.')
+    if (spec.lights.length || spec.groups.length) errors.push('A circuit has no lights or groups of its own: leave lights and groups empty.')
+    return { ok: errors.length === 0, errors, warnings }
+  }
   const landmarks = new Map(spec.landmarks.map((l) => [l.id, l] as const))
   const groups = new Map(spec.groups.map((g) => [g.id, g] as const))
   // With a designed edge, "on the board" means inside it; otherwise inside the plan's shape.

@@ -5,8 +5,9 @@
 // drawing goes on the silkscreen. Two toggles turn each off, and flipping one rebuilds without an AI call.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { BuildLog, type BuildEntry } from '../../core/build-log.js'
+import { checkDesign } from '../../core/check.js'
 import { buildWithRetry } from '../../core/compile.js'
-import type { DraftSpec } from '../../core/designer.js'
+import type { DesignInput, DraftSpec } from '../../core/designer.js'
 import type { IntentSpec } from '../../core/schema.js'
 import { preloadBoardViews } from '@/board/BoardView'
 import { buildBoard, isSuperseded, warmUpBuilder, type BuildResult as BoardBuild } from '@/board/build'
@@ -140,6 +141,7 @@ type BuildWatch = { onLog?: (entries: BuildEntry[]) => void; onCode?: (code: str
 async function buildSpec(spec: IntentSpec, photo: Photo, drawing: Drawing | undefined, look: Look, watch: BuildWatch = {}): Promise<Board> {
   const t0 = performance.now()
   const log = new BuildLog(() => performance.now(), watch.onLog)
+  if (spec.circuit) return buildCircuitSpec(spec.circuit.code, look, log, t0, watch)
   let lastThrown: string[] = []
   const result = await buildWithRetry(
     spec,
@@ -170,6 +172,28 @@ async function buildSpec(spec: IntentSpec, photo: Photo, drawing: Drawing | unde
     log: log.entries,
     look,
   }
+}
+
+/**
+ * A drawn circuit: the agent's own tscircuit code, already built and checked on the server, built once more here
+ * for the 3D board and the factory files. No template, so no retries and no drawing toggles.
+ */
+async function buildCircuitSpec(code: string, look: Look, log: BuildLog, t0: number, watch: BuildWatch): Promise<Board> {
+  log.startTry(code)
+  watch.onCode?.(code)
+  const r: BoardBuild = await buildBoard(code, (name, data) => log.event(name, data))
+  log.endTry(r.errors.length)
+  const cj = r.circuitJson as { type?: string; ftype?: string; width?: number; height?: number }[]
+  const pcb = cj.find((e) => e.type === 'pcb_board')
+  const stats = {
+    leds: cj.filter((e) => e.type === 'source_component' && e.ftype === 'simple_led').length,
+    groups: 0,
+    currentMa: 0,
+    widthMm: Number(pcb?.width ?? 0),
+    heightMm: Number(pcb?.height ?? 0),
+  }
+  log.finish(cj.length > 0 ? stats : undefined)
+  return { circuitJson: r.circuitJson, errors: r.errors, stats, tries: 1, scale: 1, ms: Math.round(performance.now() - t0), code, log: log.entries, look }
 }
 
 const isGood = (board: Board) => board.errors.length === 0 && board.circuitJson.length > 0
@@ -361,24 +385,44 @@ export function useNapkin() {
 
       let failure: unknown
       let gotSpec = false
+      // The plan is checked here too, against the photo's own proportions (as the server checks it). If it still
+      // breaks a rule, the agent gets the problems and fixes them in the same run: nothing is left for the user to fix.
+      const imageAspect = photo.width && photo.height ? photo.width / photo.height : undefined
+      let input: DesignInput = { image: photo.src }
       try {
-        for await (const e of streamDesign({ image: photo.src }, ac.signal)) {
-          if (!live()) return
-          const at = Math.round(performance.now() - t0)
-          if (e.type === 'error') {
-            failure = e.message
-            continue
+        for (let attempt = 0; attempt < 2 && !gotSpec; attempt++) {
+          let broken: { spec: IntentSpec; errors: string[] } | undefined
+          for await (const e of streamDesign(input, ac.signal)) {
+            if (!live()) return
+            const at = Math.round(performance.now() - t0)
+            if (e.type === 'error') {
+              failure = e.message
+              continue
+            }
+            if (e.type === 'done' && attempt === 0) {
+              const check = checkDesign(e.spec, { imageAspect })
+              if (!check.ok) {
+                broken = { spec: e.spec, errors: check.errors }
+                const step = { type: 'step', label: `The plan broke ${check.errors.length === 1 ? 'a rule' : `${check.errors.length} rules`}: fixing it` } as const
+                events.push({ at, e: step })
+                setState((s) => applyDesignEvent(s, step, at))
+                continue
+              }
+            }
+            events.push({ at, e })
+            if (e.type === 'done') {
+              gotSpec = true
+              void drawingFor(photo, e.spec) // trace while the plan is on screen, so Build it doesn't wait
+              const end = { status: 'done', agentMs: at, spec: e.spec, events: compactEvents(events) } as const
+              setState((s) => {
+                const next = { ...applyDesignEvent(s, e, at), spec: e.spec, agentMs: at, thinking: false }
+                return { ...next, chat: settleTurn(next.chat, next, end) }
+              })
+            } else setState((s) => applyDesignEvent(s, e, at))
           }
-          events.push({ at, e })
-          if (e.type === 'done') {
-            gotSpec = true
-            void drawingFor(photo, e.spec) // trace while the plan is on screen, so Build it doesn't wait
-            const end = { status: 'done', agentMs: at, spec: e.spec, events: compactEvents(events) } as const
-            setState((s) => {
-              const next = { ...applyDesignEvent(s, e, at), spec: e.spec, agentMs: at, thinking: false }
-              return { ...next, chat: settleTurn(next.chat, next, end) }
-            })
-          } else setState((s) => applyDesignEvent(s, e, at))
+          if (!broken) break
+          failure = undefined
+          input = { image: photo.src, current: broken.spec, text: `Fix these problems and keep everything else as it is: ${broken.errors.join(' ')}` }
         }
         if (!gotSpec && failure === undefined) failure = 'The agent stopped without a design.'
       } catch (err) {

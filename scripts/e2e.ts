@@ -176,6 +176,38 @@ async function runOne(file: string): Promise<E2EResult> {
   r.check = checkDesign(r.spec, { imageAspect: r.imageAspect })
 
   // 3. compile + build (even if check has errors: the compiler must still not crash on what the agent sends)
+  const circuit = IntentSpec.safeParse(r.spec).data?.circuit
+  if (circuit) {
+    // A drawn circuit: build the agent's own code, as the app does.
+    const tb = performance.now()
+    try {
+      const { circuitJson } = await buildInNode(circuit.code)
+      const cj = circuitJson as { type?: string; ftype?: string; width?: number; height?: number }[]
+      const pcb = cj.find((e) => e.type === 'pcb_board')
+      Object.assign(r, {
+        stats: { leds: cj.filter((e) => e.ftype === 'simple_led').length, groups: 0, currentMa: 0, widthMm: Number(pcb?.width ?? 0), heightMm: Number(pcb?.height ?? 0) },
+        tries: 1,
+        scale: 1,
+        nudged: [],
+        cut: null,
+        errors: buildErrors(circuitJson),
+        code: circuit.code,
+      })
+      if (process.env.PREVIEW_DIR) {
+        const { schematicPng, pcbPng } = await import('../designers/circuit.js')
+        const name = path.basename(file, path.extname(file))
+        const [sch, board] = await Promise.all([schematicPng(circuitJson as never), pcbPng(circuitJson as never)])
+        if (sch) writeFileSync(path.join(process.env.PREVIEW_DIR, `${name}-schematic.png`), Buffer.from(sch, 'base64'))
+        if (board) writeFileSync(path.join(process.env.PREVIEW_DIR, `${name}-pcb.png`), Buffer.from(board, 'base64'))
+      }
+    } catch (err) {
+      r.failure = `circuit build: ${errMsg(err)}`
+    }
+    r.traceMs = 0
+    r.buildMs = Math.round(performance.now() - tb)
+    r.totalMs = specOnly ? r.agentMs + r.buildMs : Math.round(performance.now() - t0)
+    return r
+  }
   const traced = await traceFile(file, r.spec)
   r.traceMs = traced.decodeMs + traced.traceMs
   const tb = performance.now()

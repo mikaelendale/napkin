@@ -95,7 +95,9 @@ export function BoardPanel({ state, totalMs, onRebuild, onChange, onLook }: Prop
         loadingFigure={figure && <BoardFigureView figure={figure} stage="done" still hint="Opening the 3D view" />}
         aside={
           board &&
-          !hold && (
+          !hold &&
+          // A drawn circuit is built as drawn: no outline to cut to, no drawing to print.
+          !spec?.circuit && (
             <div className="flex flex-col items-end gap-1">
               <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-1">
                 <BoardSwitch
@@ -226,7 +228,9 @@ function DoneView({ state, spec, totalMs }: { state: NapkinState; spec?: IntentS
   const summary = spec ? summarize(spec) : undefined
   const stats = board?.stats
   const errors = board?.errors ?? []
-  const details = summary ? summary.lines.slice(0, -1) : [] // the group sentences; the last line is the coin-cell line
+  const circuit = spec?.circuit
+  // The group sentences (the last line is the coin-cell line); a circuit's one line is its parts list.
+  const details = summary ? (circuit ? summary.lines : summary.lines.slice(0, -1)) : []
   const log: BuildEntry[] = board?.log ?? buildLog
   const quiet = [...(summary?.notes ?? []), ...(summary?.unsupported ?? [])]
   if (board && board.tries > 1) quiet.push('Scaled up so the parts fit.')
@@ -241,8 +245,14 @@ function DoneView({ state, spec, totalMs }: { state: NapkinState; spec?: IntentS
           unit="s"
           label={lastChange ? 'Changed in' : 'Doodle to board'}
         />
-        <Readout value={stats ? count(stats.leds) : '-'} label={stats?.leds === 1 ? 'Light' : 'Lights'} />
-        <Readout value={stats ? count(stats.currentMa) : '-'} unit="mA" label="Current" />
+        {circuit ? (
+          <Readout value={count(circuit.parts.length)} label={circuit.parts.length === 1 ? 'Part' : 'Parts'} />
+        ) : (
+          <>
+            <Readout value={stats ? count(stats.leds) : '-'} label={stats?.leds === 1 ? 'Light' : 'Lights'} />
+            <Readout value={stats ? count(stats.currentMa) : '-'} unit="mA" label="Current" />
+          </>
+        )}
         <Readout
           value={stats ? `${count(stats.widthMm)}×${count(stats.heightMm)}` : '--×--'}
           unit="mm"

@@ -10,12 +10,13 @@ import { createSkill } from '@mastra/core/skills'
 import { createTool } from '@mastra/core/tools'
 import { z } from 'zod/v4'
 import { checkDesign } from '../core/check.js'
-import type { Designer, DesignEvent, DesignInput } from '../core/designer.js'
+import type { Designer, DesignEvent, DesignInput, DraftSpec } from '../core/designer.js'
 import { imageAspect } from '../core/image-size.js'
 import { ThoughtJoiner, checkEndSummary, checkStartSummary, cleanDraft, skillEndSummary, skillStartSummary } from '../core/live.js'
 import { INSTRUCTIONS } from '../core/prompts/instructions.js'
+import { CIRCUIT_SKILLS } from '../core/prompts/circuit-skills.js'
 import { SKILLS } from '../core/prompts/skills.js'
-import { IntentSpec } from '../core/schema.js'
+import { Box2D, IntentSpec, Unsupported } from '../core/schema.js'
 import {
   DEADLINE_MS,
   DesignError,
@@ -36,7 +37,9 @@ import {
   userText,
   validateInput,
 } from './shared.js'
-import { CRITIC_PASS, critique, verdictLine, verdictReport } from './critic.js'
+import { buildCircuit, circuitReport, circuitSpec, circuitSummary, foundLandmarks, pcbPng, pcbPreview, schematicPng } from './circuit.js'
+import { CRITIC_PASS, circuitVerdictReport, critique, critiqueCircuit, verdictLine, verdictReport, type CircuitVerdict, type Verdict } from './critic.js'
+import { cropPhoto, MAX_LOOKS } from './look.js'
 import { MAX_ROUNDS, renderRound, type Round } from './rounds.js'
 
 const CheckOutput = z.object({ ok: z.boolean(), errors: z.array(z.string()), warnings: z.array(z.string()) })
@@ -57,8 +60,14 @@ const checkDesignTool = createTool({
 })
 
 /** Per design request: the photo and the rounds drawn so far. Shared by the tools through the request context. */
-export type RoundState = { image?: string; aspect?: number; rounds: Round[]; apiKey?: string }
-export const newRoundState = (image?: string, aspect?: number): RoundState => ({ image, aspect, rounds: [] })
+export type RoundState = { image?: string; aspect?: number; rounds: Round[]; apiKey?: string; looks: number }
+export const newRoundState = (image?: string, aspect?: number): RoundState => ({ image, aspect, rounds: [], looks: 0 })
+
+/** Builds one drawn circuit may have: a code error costs a round, so circuits get one more than board renders. */
+export const MAX_CIRCUIT_ROUNDS = 4
+const kindOf = (r: Round) => r.kind ?? 'board'
+const maxFor = (kind: 'board' | 'circuit') => (kind === 'circuit' ? MAX_CIRCUIT_ROUNDS : MAX_ROUNDS)
+const usedFor = (st: RoundState, kind: 'board' | 'circuit') => st.rounds.filter((r) => kindOf(r) === kind).length
 
 const roundState = (ctx: unknown): RoundState => {
   const st = (ctx as { requestContext?: { get(k: string): unknown } } | undefined)?.requestContext?.get('rounds' as never)
@@ -86,7 +95,7 @@ export const renderBoardTool = createTool({
   execute: async (input, ctx): Promise<RenderResult> => {
     const st = roundState(ctx)
     const { review, ...spec } = input as z.infer<typeof RenderInput>
-    if (st.rounds.length >= MAX_ROUNDS) {
+    if (usedFor(st, 'board') >= MAX_ROUNDS) {
       const ok = st.rounds.filter((r) => r.ok).map((r) => r.round)
       return {
         round: st.rounds.length,
@@ -107,7 +116,7 @@ export const renderBoardTool = createTool({
       if (verdict) r.critic = verdict
     }
     st.rounds.push(r)
-    const left = MAX_ROUNDS - round
+    const left = MAX_ROUNDS - usedFor(st, 'board')
     const passes = !r.critic || r.critic.score >= CRITIC_PASS
     const next = r.ok
       ? left
@@ -118,7 +127,7 @@ export const renderBoardTool = createTool({
       : left
         ? `Fix the rule problems and render_board again (${left} left).`
         : `That was the last render. Call accept_design with a round that passes the rules, if any.`
-    const critic = r.critic ? `\n${verdictReport(r.critic)}` : ''
+    const critic = r.critic ? `\n${verdictReport(r.critic as Verdict)}` : ''
     return { ...r, report: `${r.report}${critic}\n${next}`, left }
   },
   toModelOutput: (output: unknown) => {
@@ -141,22 +150,148 @@ export type AcceptResult = { accepted: boolean; round: number; why?: string; spe
 
 export const acceptDesignTool = createTool({
   id: 'accept_design',
-  description: 'Finish: build the board from one of your rendered rounds. Only a round with no rule problems can be accepted.',
+  description:
+    'Finish: build the board from one of your rounds (render_board or build_circuit). Only a round with no rule problems or build errors can be accepted.',
   inputSchema: AcceptInput,
   execute: async ({ round, why }, ctx): Promise<AcceptResult> => {
     const st = roundState(ctx)
     const r = st.rounds.find((x) => x.round === round)
     if (!r?.spec) return { accepted: false, round, message: `There is no rendered round ${round}. Rounds so far: ${st.rounds.map((x) => x.round).join(', ') || 'none'}.` }
     if (!r.ok) return { accepted: false, round, message: `Round ${round} has rule problems: ${r.errors.join(' ')} Fix them with render_board first.` }
-    if (r.critic && r.critic.score < CRITIC_PASS && st.rounds.length < MAX_ROUNDS)
+    if (r.critic && r.critic.score < CRITIC_PASS && usedFor(st, kindOf(r)) < maxFor(kindOf(r)))
       return {
         accepted: false,
         round,
-        message: `The critic scored round ${round} ${r.critic.score}/10 and a round needs ${CRITIC_PASS}. Use your remaining renders: ${r.critic.fixes.join('; ') || 'improve the silhouette and art'}.`,
+        message: `The critic scored round ${round} ${r.critic.score}/10 and a round needs ${CRITIC_PASS}. Use your remaining ${kindOf(r) === 'circuit' ? 'builds' : 'renders'}: ${r.critic.fixes.join('; ') || (kindOf(r) === 'circuit' ? 'match the drawn circuit' : 'improve the silhouette and art')}.`,
       }
     return { accepted: true, round, ...(why ? { why } : {}), spec: r.spec, message: `Round ${round} accepted.` }
   },
   toModelOutput: (output: unknown) => ({ type: 'text', value: (output as AcceptResult).message }),
+})
+
+const LookInput = z.object({
+  box_2d: Box2D.describe('the region of the photo to zoom into, [ymin, xmin, ymax, xmax] 0 to 1000'),
+  why: z.string().describe('under 8 plain words: what you want to read there ("the value beside R2")'),
+})
+export type LookResult = { ok: boolean; why: string; left: number; png?: string; report: string }
+
+export const lookCloserTool = createTool({
+  id: 'look_closer',
+  description: `Zoom into part of the photo to read small handwriting, a value, a pin number or a symbol you are unsure of. Returns that region as a bigger picture. At most ${MAX_LOOKS} per design.`,
+  inputSchema: LookInput,
+  execute: async ({ box_2d, why }, ctx): Promise<LookResult> => {
+    const st = roundState(ctx)
+    if (!st.image) return { ok: false, why, left: 0, report: 'There is no photo to zoom into.' }
+    if (st.looks >= MAX_LOOKS) return { ok: false, why, left: 0, report: `No zooms left (${MAX_LOOKS} used). Go on with what you have.` }
+    st.looks += 1
+    const png = await cropPhoto(st.image, st.aspect ?? 1, box_2d as z.infer<typeof Box2D>)
+    const left = MAX_LOOKS - st.looks
+    return png
+      ? { ok: true, why, left, png, report: `Zoomed into [${box_2d.join(', ')}] (${left} zoom${left === 1 ? '' : 's'} left).` }
+      : { ok: false, why, left, report: 'That region could not be drawn: give a box with ymax > ymin and xmax > xmin.' }
+  },
+  toModelOutput: (output: unknown) => {
+    const out = output as LookResult
+    return { type: 'content', value: [{ type: 'text', text: out.report }, ...(out.png ? [{ type: 'image-data', data: out.png, mediaType: 'image/png' }] : [])] }
+  },
+})
+
+const PartFound = z.object({
+  ref: z.string().describe('the name you give the part in the code, e.g. R1'),
+  label: z.string().describe('plain words with its value, e.g. "R1 · 1k resistor"'),
+  box_2d: Box2D.describe('where the part is drawn on the photo'),
+})
+
+const CircuitInput = z.object({
+  review: z.string().optional().describe('From the second build on: what was wrong with the last one, under 10 plain words ("D1 reversed")'),
+  title: z.string().describe('2 to 5 words naming the circuit, e.g. "555 LED blinker"'),
+  summary: z.string().describe('one or two plain sentences: what the circuit does and how it is powered'),
+  parts_on_photo: z.array(PartFound).max(40).describe('every part you read on the drawing, with its box'),
+  notes: z.array(z.string()).optional().describe('plain notes on every change from the drawing (a lamp built as an LED, a value you chose)'),
+  unsupported: z.array(Unsupported).optional().describe('what the drawing has that can not go on the board, each with one plain reason'),
+  code: z.string().describe('the whole tscircuit module: export default () => (<board>…</board>)'),
+})
+export type CircuitResult = RenderResult & { pcbPng?: string }
+
+export const buildCircuitTool = createTool({
+  id: 'build_circuit',
+  description:
+    'For a drawn schematic or wiring sketch: build the real circuit from your tscircuit code (load the tscircuit skill first). Parts are placed and routed for you. ' +
+    'Returns the build errors, the parts as built, and two pictures to hold against the drawing: the schematic as built and the PCB. ' +
+    `At most ${MAX_CIRCUIT_ROUNDS} builds per design.`,
+  inputSchema: CircuitInput,
+  execute: async (input, ctx): Promise<CircuitResult> => {
+    const st = roundState(ctx)
+    const { review, title, summary, parts_on_photo, notes, unsupported, code } = input as z.infer<typeof CircuitInput>
+    if (usedFor(st, 'circuit') >= MAX_CIRCUIT_ROUNDS) {
+      const ok = st.rounds.filter((r) => r.ok).map((r) => r.round)
+      return {
+        round: st.rounds.length,
+        kind: 'circuit',
+        ok: false,
+        errors: [],
+        warnings: [],
+        left: 0,
+        summary: 'No builds left',
+        report: `No builds left. Call accept_design with the best round${ok.length ? ` (rounds that built cleanly: ${ok.join(', ')})` : ''}.`,
+      }
+    }
+    const round = st.rounds.length + 1
+    const b = await buildCircuit(code)
+    const [schematic, pcb, preview] = b.circuitJson.length
+      ? await Promise.all([schematicPng(b.circuitJson), pcbPng(b.circuitJson), pcbPreview(b.circuitJson)])
+      : [undefined, undefined, undefined]
+    const spec = circuitSpec({ title, summary, code: b.code, parts: b.parts, found: parts_on_photo, notes, unsupported })
+    const r: Round = {
+      round,
+      kind: 'circuit',
+      spec,
+      ok: b.ok,
+      errors: b.errors,
+      warnings: [],
+      report: circuitReport(b, round),
+      summary: circuitSummary(b),
+      ...(schematic ? { png: schematic } : {}),
+      ...(preview ? { preview } : {}),
+      ...(review ? { review } : {}),
+    }
+    if (b.ok && schematic && st.apiKey && st.image) {
+      let photo: { base64: string; mimeType: string } | undefined
+      try {
+        photo = parsePhoto(st.image)
+      } catch {
+        photo = undefined
+      }
+      const verdict = photo ? await critiqueCircuit(st.apiKey, { photo, schematic, pcb }, title, (ctx as { abortSignal?: AbortSignal } | undefined)?.abortSignal) : undefined
+      if (verdict) r.critic = verdict
+    }
+    st.rounds.push(r)
+    const left = MAX_CIRCUIT_ROUNDS - usedFor(st, 'circuit')
+    const passes = !r.critic || r.critic.score >= CRITIC_PASS
+    const next = r.ok
+      ? left
+        ? passes
+          ? `Hold the schematic against the drawing with the critic's notes. If every part and wire matches, call accept_design({ round: ${round} }); otherwise fix the code and build_circuit again (${left} left).`
+          : `The critic scored this ${r.critic!.score}/10; a round needs ${CRITIC_PASS} to be accepted. Make the critic's fixes and build_circuit again (${left} left).`
+        : 'That was the last build: call accept_design with the best round that built cleanly.'
+      : left
+        ? `Fix the errors (the tscircuit skill lists the fixes) and build_circuit again (${left} left).`
+        : 'That was the last build. Call accept_design with a round that built cleanly, if any.'
+    const critic = r.critic ? `\n${circuitVerdictReport(r.critic as CircuitVerdict)}` : ''
+    const pictures = schematic ? `\nPictures: first the schematic as built, then the PCB (top view, green board, copper pads).` : ''
+    return { ...r, report: `${r.report}${pictures}${critic}\n${next}`, left, ...(pcb ? { pcbPng: pcb } : {}) }
+  },
+  toModelOutput: (output: unknown) => {
+    const out = output as CircuitResult
+    return {
+      type: 'content',
+      value: [
+        { type: 'text', text: out.report },
+        ...(out.png ? [{ type: 'image-data', data: out.png, mediaType: 'image/png' }] : []),
+        ...(out.pcbPng ? [{ type: 'image-data', data: out.pcbPng, mediaType: 'image/png' }] : []),
+      ],
+    }
+  },
 })
 
 /**
@@ -180,10 +315,24 @@ function getAgent(apiKey: string): Agent {
       instructions: INSTRUCTIONS,
       model: { id: `google/${MODEL}` as const, apiKey },
       errorProcessors: [noProviderRetries()],
-      tools: { render_board: renderBoardTool, accept_design: acceptDesignTool, check_design: checkDesignTool },
-      skills: Object.entries(SKILLS).map(([name, s]) =>
-        createSkill({ name, description: s.description, instructions: s.body }),
-      ),
+      tools: {
+        look_closer: lookCloserTool,
+        render_board: renderBoardTool,
+        build_circuit: buildCircuitTool,
+        accept_design: acceptDesignTool,
+        check_design: checkDesignTool,
+      },
+      skills: [
+        ...Object.entries(SKILLS).map(([name, s]) => createSkill({ name, description: s.description, instructions: s.body })),
+        ...Object.entries(CIRCUIT_SKILLS).map(([name, s]) =>
+          createSkill({
+            name,
+            description: s.description,
+            instructions: s.body,
+            ...('references' in s ? { references: s.references, license: 'MIT (tscircuit)' } : {}),
+          }),
+        ),
+      ],
     })
     agents.set(apiKey, a)
   }
@@ -258,6 +407,9 @@ export const newLiveState = (): LiveState => ({
 /** Work-log lines for the design rounds. */
 export const renderStartSummary = (round: number) => (round === 1 ? 'Drawing the board · round 1' : `Redrawing · round ${round}`)
 export const renderEndSummary = (round: number) => (round === 1 ? 'Drew the board · round 1' : `Redrew · round ${round}`)
+export const circuitStartSummary = (round: number, parts: number) =>
+  `${round === 1 ? 'Building the circuit' : 'Rebuilding the circuit'}${parts ? ` from ${parts} part${parts === 1 ? '' : 's'}` : ''} · round ${round}`
+export const circuitEndSummary = (round: number) => (round === 1 ? 'Built the circuit · round 1' : `Rebuilt · round ${round}`)
 const shortNote = (s: string, max = 90) => (s.length > max ? `${s.slice(0, max - 1).trimEnd()}…` : s)
 
 /** Drafts from the streamed answer, at most this often. */
@@ -316,6 +468,34 @@ export function liveForChunk(chunk: Chunk, live: LiveState, trace: TraceState, n
         out.push({ type: 'tool', id: callId, name: 'render_board', phase: 'start', summary: renderStartSummary(round) })
         return out
       }
+      if (p.toolName === 'look_closer') {
+        const why = typeof p.args?.why === 'string' && p.args.why.trim() ? shortNote(p.args.why.trim(), 70) : 'a detail'
+        return [{ type: 'tool', id: id(), name: 'look_closer', phase: 'start', summary: `Looking closer: ${why}` }]
+      }
+      if (p.toolName === 'build_circuit') {
+        const out: DesignEvent[] = []
+        const callId = id()
+        const round = ++live.renders
+        live.renderRounds.set(callId, round)
+        const landmarks = foundLandmarks(Array.isArray(p.args?.parts_on_photo) ? p.args.parts_on_photo : [])
+        if (landmarks.length) {
+          const draft: DraftSpec = { ...(typeof p.args?.title === 'string' ? { theme: p.args.title } : {}), landmarks }
+          live.lastDraftAt = now
+          live.lastDraft = JSON.stringify(draft)
+          out.push({ type: 'draft', spec: draft })
+        }
+        const review = typeof p.args?.review === 'string' ? p.args.review.trim() : ''
+        const title = typeof p.args?.title === 'string' ? p.args.title.trim() : ''
+        if (round > 1 && review) {
+          const look = `Looked at it: ${shortNote(review)}`
+          out.push({ type: 'tool', id: `${callId}-review`, name: 'review', phase: 'start', summary: look })
+          out.push({ type: 'tool', id: `${callId}-review`, name: 'review', phase: 'end', summary: look, ok: true })
+        }
+        const note = round > 1 ? review : title
+        if (note) live.notes.set(round, shortNote(note, 120))
+        out.push({ type: 'tool', id: callId, name: 'build_circuit', phase: 'start', summary: circuitStartSummary(round, landmarks.length) })
+        return out
+      }
       if (p.toolName === 'accept_design') {
         const round = Number(p.args?.round)
         return [{ type: 'tool', id: id(), name: 'accept_design', phase: 'start', summary: Number.isFinite(round) ? `Choosing round ${round}` : 'Choosing a round' }]
@@ -358,6 +538,44 @@ export function liveForChunk(chunk: Chunk, live: LiveState, trace: TraceState, n
             summary: `${renderEndSummary(round)}: ${r.summary}`,
             ok: r.ok,
             ...(r.ok ? {} : { detail: r.errors.slice(0, 4) }),
+          },
+        ]
+        if (r.critic)
+          out.push({
+            type: 'tool',
+            id: `${callId}-critic`,
+            name: 'critic',
+            phase: 'end',
+            summary: `Critic: ${verdictLine(r.critic)}`,
+            ok: r.critic.score >= CRITIC_PASS,
+            ...(r.critic.fixes.length > 1 ? { detail: r.critic.fixes.slice(1) } : {}),
+          })
+        if (r.preview) {
+          const note = r.critic ? verdictLine(r.critic) : live.notes.get(round)
+          out.push({ type: 'preview', round, image: r.preview, ...(note ? { note } : {}) })
+        }
+        return out
+      }
+      if (p.toolName === 'look_closer') {
+        const r = p.result as LookResult | undefined
+        const why = r?.why ? shortNote(r.why, 70) : 'a detail'
+        return [{ type: 'tool', id: id(), name: 'look_closer', phase: 'end', summary: r?.ok ? `Looked closer: ${why}` : `Couldn't zoom: ${why}`, ok: Boolean(r?.ok) }]
+      }
+      if (p.toolName === 'build_circuit') {
+        const callId = id()
+        const r = p.result as CircuitResult | undefined
+        const round = live.renderRounds.get(callId) ?? r?.round ?? live.renders
+        if (!r || typeof r.ok !== 'boolean') return [{ type: 'tool', id: callId, name: 'build_circuit', phase: 'end', summary: 'The build gave no result', ok: false }]
+        if (r.left === 0 && r.summary === 'No builds left') return [{ type: 'tool', id: callId, name: 'build_circuit', phase: 'end', summary: 'No builds left', ok: false }]
+        const out: DesignEvent[] = [
+          {
+            type: 'tool',
+            id: callId,
+            name: 'build_circuit',
+            phase: 'end',
+            summary: `${circuitEndSummary(round)}: ${r.summary}`,
+            ok: r.ok,
+            ...(r.ok ? {} : { detail: r.errors.slice(0, 4).map((e) => shortNote(e, 160)) }),
           },
         ]
         if (r.critic)
@@ -445,6 +663,14 @@ export function labelsForChunk(chunk: Chunk, state: TraceState): string[] {
         state.rounds.push({ round: r.round, ok: r.ok, ...(r.spec !== undefined ? { spec: r.spec } : {}) })
         return [`Round ${r.round}: ${r.summary}`]
       }
+      if (p.toolName === 'build_circuit') {
+        const r = p.result as CircuitResult | undefined
+        if (!r || typeof r.ok !== 'boolean' || (r.left === 0 && r.summary === 'No builds left')) return []
+        state.drafted = true
+        state.rounds.push({ round: r.round, ok: r.ok, ...(r.spec !== undefined ? { spec: r.spec } : {}) })
+        return [`Round ${r.round}: ${r.summary}`]
+      }
+      if (p.toolName === 'look_closer') return []
       if (p.toolName === 'accept_design') {
         const r = p.result as AcceptResult | undefined
         if (r?.accepted && r.spec !== undefined) state.accepted = r.spec
@@ -572,8 +798,11 @@ export async function* designWith(input: DesignInput, stream: StreamFn, signal: 
 export const ROUNDS_DEADLINE_MS = Number(process.env.GEMINI_ROUNDS_DEADLINE_MS) || Math.max(DEADLINE_MS, 100_000)
 /** After this long, a design that has a round passing every rule stops and builds it rather than draw another. */
 export const SOFT_STOP_MS = Math.min(70_000, ROUNDS_DEADLINE_MS * 0.7)
-/** Model steps per turn: up to 3 renders, an accept, and room for a skill load or a check. */
-const MAX_STEPS = 8
+/**
+ * Model steps per turn: a board is up to 3 renders and an accept with room for a skill load; a circuit is skill loads,
+ * a zoom or two, up to 4 builds and an accept.
+ */
+const MAX_STEPS = 14
 
 const streamFor =
   (apiKey: string, rounds: RoundState): StreamFn =>

@@ -91,7 +91,7 @@ type Agent = ReturnType<typeof useAgentAt>
 function ReadDevice({ runKey, label, agentMs, ms, agent, reduced }: { runKey: string; label: string; agentMs?: number; ms: number; agent: Agent; reduced: boolean }) {
   const { steps, thought, tools, draft, thinking, spec } = agent
   const rounds = agent.rounds ?? []
-  const drawingRound = thinking && tools.some((t) => t.name === 'render_board' && t.running) ? rounds.length + 1 : undefined
+  const drawingRound = thinking && tools.some((t) => (t.name === 'render_board' || t.name === 'build_circuit') && t.running) ? rounds.length + 1 : undefined
   const hasThought = Boolean(thought.text.trim())
   const heard = steps.length > 0 || tools.length > 0 || hasThought || Boolean(draft)
   const thinkingNow = thinking && hasThought && thought.endedAt === undefined

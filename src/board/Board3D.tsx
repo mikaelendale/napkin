@@ -20,9 +20,11 @@ type CameraController = { animateTo: (c: { position: Vec3; target?: Vec3; up?: V
 const TILT = (28 * Math.PI) / 180
 const FIT = 0.8
 const LEAD = 0.15
+const MIN_FRAME_MM = 30
 
 function viewFor(side: BoardSide, b: ReturnType<typeof boardSizeMm>) {
-  const d = Math.max(b.width, b.height) * FIT
+  // A small board (a drawn circuit can be 13 mm across) is framed as if 30 mm, so tall parts stay in view.
+  const d = Math.max(b.width, b.height, MIN_FRAME_MM) * FIT
   const z = d * Math.cos(TILT)
   return {
     position: [b.cx, b.cy - d * Math.sin(TILT), side === 'front' ? z : -z] as Vec3,

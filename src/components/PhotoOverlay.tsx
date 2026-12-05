@@ -11,6 +11,7 @@ import { LedLens } from '@/components/brand/materials'
 import { cn } from '@/lib/utils'
 import type { Pt } from '../../core/outline.js'
 import { designedArtLines, designedShape } from '../../core/shape.js'
+import { onPhoto } from '../../core/tilt.js'
 import type { Box2D, IntentSpec } from '../../core/schema.js'
 
 export type PhotoOverlayProps = {
@@ -54,8 +55,9 @@ function designedPaths(spec: IntentSpec | undefined, aspect: number): { outline:
   if (!spec?.design?.parts?.length) return { outline: '', art: [] }
   const edge = designedShape(spec.design, aspect)
   return {
-    outline: edge ? pathOf(edge.photo, true) : '',
-    art: designedArtLines(spec.design, aspect).map((line) => pathOf(line, false)),
+    // Drawn upright, shown turned onto the drawing when it is tilted on the photo.
+    outline: edge ? pathOf(onPhoto(edge.photo, spec.design, aspect), true) : '',
+    art: designedArtLines(spec.design, aspect).map((line) => pathOf(onPhoto(line, spec.design, aspect), false)),
   }
 }
 

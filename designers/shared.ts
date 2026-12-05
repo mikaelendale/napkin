@@ -66,7 +66,8 @@ export function checkLabel(r: Pick<CheckResult, 'ok' | 'errors' | 'warnings'>): 
 }
 
 /** Summary line for the final spec: "2 lights, 1 group". */
-export function specLabel(spec: { lights: unknown[]; groups: unknown[]; unsupported: unknown[] }): string {
+export function specLabel(spec: { lights: unknown[]; groups: unknown[]; unsupported: unknown[]; circuit?: { parts: unknown[] } }): string {
+  if (spec.circuit) return `Circuit ready: ${plural(spec.circuit.parts.length, 'part')}${spec.unsupported.length ? `, ${spec.unsupported.length} not supported` : ''}`
   const parts = [plural(spec.lights.length, 'light'), plural(spec.groups.length, 'group')]
   if (spec.unsupported.length) parts.push(`${spec.unsupported.length} not supported`)
   return `Design ready: ${parts.join(', ')}`

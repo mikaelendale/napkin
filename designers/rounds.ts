@@ -6,7 +6,8 @@ import { compile } from '../core/compile.js'
 import { boardSvg, roundSvg, SCALE_BAR_MM } from '../core/render.js'
 import { IntentSpec } from '../core/schema.js'
 import { designedArtLines, designedShape } from '../core/shape.js'
-import type { Verdict } from './critic.js'
+import { onPhoto, tiltOf } from '../core/tilt.js'
+import type { CircuitVerdict, Verdict } from './critic.js'
 import { svgToPng, toBase64 } from './render-png.js'
 
 /** Renders one design may have before it must accept one. */
@@ -33,7 +34,9 @@ export type Round = {
   /** What the model said was wrong with the round before (its reason for this one). */
   review?: string
   /** The critic agent's scores and fixes for this round's picture. */
-  critic?: Verdict
+  critic?: Verdict | CircuitVerdict
+  /** A circuit round (build_circuit): the drawn schematic built as its real circuit. */
+  kind?: 'board' | 'circuit'
 }
 
 const pct = (n: number) => `${Math.round(n * 100)}%`
@@ -88,6 +91,10 @@ export async function renderRound(
   )
   if (shape && cutToDesign) {
     lines.push(`Corners rounded to ${mm(shape.filletMm * (board.scale ?? 1))} mm. Left-right match ${pct(shape.symmetry)}${shape.axis !== undefined ? ' (mirrored)' : ''}.`)
+    const tilt = tiltOf(spec.design)
+    if (tilt) lines.push(`Drawn upright and turned ${Math.round(tilt)}° onto the drawing; the board itself is made upright.`)
+    if (shape.axis === undefined && shape.symmetry < 0.85)
+      lines.push(`Lopsided: the left and right halves match only ${pct(shape.symmetry)}. If the real product is symmetric, set mirror_x and draw only its left half.`)
     const lost = shape.partsKept.flatMap((k, i) => (k < 0.9 ? [`parts[${i}] ${pct(1 - k)} cut off`] : []))
     if (lost.length) lines.push(`Lost in joining and rounding: ${lost.join(', ')}.`)
   }
@@ -111,7 +118,12 @@ export async function renderRound(
   if (ctx.pictures !== false) {
     const photo =
       ctx.image && shape
-        ? { dataUrl: ctx.image.startsWith('data:') ? ctx.image : `data:image/jpeg;base64,${ctx.image}`, aspect, edge: shape.photo, art: designedArtLines(spec.design, aspect) }
+        ? {
+            dataUrl: ctx.image.startsWith('data:') ? ctx.image : `data:image/jpeg;base64,${ctx.image}`,
+            aspect,
+            edge: onPhoto(shape.photo, spec.design, aspect),
+            art: designedArtLines(spec.design, aspect).map((l) => onPhoto(l, spec.design, aspect)),
+          }
         : undefined
     const [model, small] = await Promise.all([svgToPng(roundSvg(compiled.netlist, photo)), svgToPng(boardSvg(compiled.netlist, 320))])
     if (model) png = toBase64(model)

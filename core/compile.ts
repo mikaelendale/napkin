@@ -6,6 +6,7 @@
 // fsMap { "index.tsx": code }, mainComponentPath "index.tsx".
 import { BATTERY_PADS, CAD_MODELS, COURTYARD, HOLES, LED_PART, PARTS, resistorFor } from './hardware.js'
 import { designedArtLines, designedShape } from './shape.js'
+import { tiltOf, uprightSpec } from './tilt.js'
 import { LIMITS, type IntentSpec, type LedColor } from './schema.js'
 
 export type Layer = 'top' | 'bottom'
@@ -1038,6 +1039,7 @@ export type DesignedBoard = {
 
 /** check_design's view of spec.design: the board it makes and whether everything fits. Null when there is no design. */
 export function designedBoard(spec: IntentSpec, imageAspect = 1): DesignedBoard | null {
+  spec = uprightSpec(spec, imageAspect)
   const design = designedFrame(spec, { imageAspect })
   if (!design) return null
   const frame = drawingFrame(design.spec, { imageAspect }, 1)
@@ -1051,6 +1053,10 @@ export function designedBoard(spec: IntentSpec, imageAspect = 1): DesignedBoard 
  * cutFrom: the smallest size factor a cut may start at (buildWithRetry grows a cut 15% from the last one it built).
  */
 function plan(spec: IntentSpec, opts: CompileOptions, cutFrom = 0): { netlist: Netlist; cut?: Compiled['cut'] } {
+  // A design drawn upright over a turned drawing: place everything in its upright frame (core/tilt.ts). The traced
+  // outline is the turned drawing's, so it is no fallback then.
+  const tilted = tiltOf(spec.design) !== 0
+  spec = uprightSpec(spec, opts.imageAspect ?? 1)
   let cut: Compiled['cut']
   if (opts.cutToDrawing !== false) {
     // 1. The outline the agent designed. 2. The outline traced from the photo. 3. The plan's plain shape.
@@ -1061,7 +1067,7 @@ function plan(spec: IntentSpec, opts: CompileOptions, cutFrom = 0): { netlist: N
       if ('netlist' in fit) return { netlist: withDrawing(fit.netlist, design.spec, opts), cut: { used: true, source: 'design' } }
       why = fit.why
     }
-    if (opts.drawing) {
+    if (opts.drawing && !tilted) {
       const traced = opts.drawing.outline
       const fit: Fit = traced && traced.length >= 3 ? fitToDrawing(spec, opts, traced, cutFrom) : { why: "The drawing's outline couldn't be found" }
       if ('netlist' in fit) return { netlist: withDrawing(fit.netlist, spec, opts), cut: { used: true } }

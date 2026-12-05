@@ -36,9 +36,12 @@ export function UnderstandPanel({ state, onBuild, onRetry, onUpload, editingFrom
   const tools = state.tools ?? []
   const rounds = state.rounds ?? []
   // A round is being drawn while render_board runs: show its empty tile so the wait has a place.
-  const drawingRound = thinking && tools.some((t) => t.name === 'render_board' && t.running) ? rounds.length + 1 : undefined
+  const drawingRound = thinking && tools.some((t) => (t.name === 'render_board' || t.name === 'build_circuit') && t.running) ? rounds.length + 1 : undefined
   const speed = clockSpeed ?? 1
-  const check = useMemo(() => (spec ? checkDesign(spec) : undefined), [spec])
+  // Against the photo's own proportions, as the server checks it: a design drawn on a wide photo is wider than it looks
+  // in 0 to 1000 coordinates.
+  const aspect = state.photo?.width && state.photo.height ? state.photo.width / state.photo.height : undefined
+  const check = useMemo(() => (spec ? checkDesign(spec, { imageAspect: aspect }) : undefined), [spec, aspect])
   const hasThought = Boolean(thought.text.trim())
   const heard = steps.length > 0 || tools.length > 0 || hasThought || Boolean(draft)
   // The agent's own clock: time since it started, at the replay's speed when a saved run plays back.

@@ -1,10 +1,11 @@
-// Dev only: /?dev=board[&fixture=cat|robot|heart|flower|pumpkin|sample] compiles a fixture (or the hand-written
-// sample board), builds it in the worker and shows it.
+// Dev only: /?dev=board[&fixture=cat|robot|heart|flower|pumpkin|sample|circuit] compiles a fixture (or the hand-written
+// sample board, or a drawn circuit's own code), builds it in the worker and shows it.
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { compile } from '../../core/compile.js'
 import { IntentSpec } from '../../core/schema.js'
 import cat from '../../fixtures/cat.json'
+import circuitLed from '../../fixtures/circuit-led.json'
 import flower from '../../fixtures/flower.json'
 import heart from '../../fixtures/heart.json'
 import pumpkin from '../../fixtures/pumpkin.json'
@@ -17,7 +18,10 @@ const FIXTURES: Record<string, unknown> = { cat, robot, heart, flower, pumpkin }
 
 export default function DevBoardPage() {
   const fixture = new URLSearchParams(location.search).get('fixture') ?? 'cat'
-  const code = useMemo(() => (fixture === 'sample' ? sampleCode : compile(IntentSpec.parse(FIXTURES[fixture] ?? cat)).code), [fixture])
+  const code = useMemo(
+    () => (fixture === 'sample' ? sampleCode : fixture === 'circuit' ? circuitLed.circuit.code : compile(IntentSpec.parse(FIXTURES[fixture] ?? cat)).code),
+    [fixture],
+  )
   const [result, setResult] = useState<BuildResult>()
   const [building, setBuilding] = useState(false)
   const [runs, setRuns] = useState(0)

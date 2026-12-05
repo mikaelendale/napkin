@@ -166,6 +166,7 @@ function cleanDesign(v: Record<string, unknown> | undefined): DraftSpec['design'
     ...(str(v.intent) ? { intent: str(v.intent) } : {}),
     parts,
     ...(num(v.mirror_x) && v.mirror_x >= 0 && v.mirror_x <= 1000 ? { mirror_x: v.mirror_x } : {}),
+    ...(num(v.tilt) && Math.abs(v.tilt) <= 180 ? { tilt: v.tilt } : {}),
     ...(fillet !== undefined ? { fillet_mm: fillet } : {}),
     ...(art.length ? { art } : {}),
   }

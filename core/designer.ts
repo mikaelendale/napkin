@@ -40,7 +40,7 @@ export type DraftSpec = {
   /** The landmark where a drawn battery is (the coin cell goes behind it), once the model has written it. */
   power_at?: string
   /** The board the model is designing: the edge parts and art parts finished so far (core/shape.ts draws them). */
-  design?: { intent?: string; parts: ShapePart[]; mirror_x?: number; fillet_mm?: number; art?: ArtPart[] }
+  design?: { intent?: string; parts: ShapePart[]; mirror_x?: number; tilt?: number; fillet_mm?: number; art?: ArtPart[] }
 }
 
 export interface Designer {

@@ -20,6 +20,16 @@ export const BACK_LINE_DRAWN = 'Coin cell on the back, behind the battery you dr
 const backLine = (spec: IntentSpec) => (spec.power_at ? BACK_LINE_DRAWN : BACK_LINE)
 
 export function summarize(spec: IntentSpec): Summary {
+  if (spec.circuit) {
+    const parts = spec.circuit.parts
+    const list = parts.map((p) => `${p.ref}${p.value ? ` ${p.value}` : ''} ${p.kind}`).join(', ')
+    return {
+      headline: endWithStop(spec.circuit.summary.trim() || capitalise(spec.circuit.title)),
+      lines: parts.length ? [`${parts.length} part${parts.length === 1 ? '' : 's'}: ${list}.`] : [],
+      notes: [...spec.notes],
+      unsupported: spec.unsupported.map((u) => `${capitalise(clean(u.ask))}: ${endWithStop(u.reason.trim())}`),
+    }
+  }
   const labels = new Map(spec.landmarks.map((l: Landmark) => [l.id, clean(l.label)]))
   const groups = spec.groups
     .map((g) => ({ group: g, lights: spec.lights.filter((l) => l.group === g.id) }))
