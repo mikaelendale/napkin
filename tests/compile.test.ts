@@ -7,7 +7,7 @@ import { buildErrors, buildWithRetry, compile, partRect, type BuildResult, type 
 import { BATTERY_PADS, HOLES } from '../core/hardware.js'
 import { IntentSpec } from '../core/schema.js'
 
-const FIXTURES = ['cat', 'robot', 'heart', 'flower', 'pumpkin', 'e2e-stress-toggle-center'] as const
+const FIXTURES = ['cat', 'robot', 'heart', 'flower', 'pumpkin', 'e2e-stress-toggle-center', 'circuit-sketch'] as const
 const load = (name: string) => IntentSpec.parse(JSON.parse(readFileSync(new URL(`../fixtures/${name}.json`, import.meta.url), 'utf8')))
 
 // Loaded by name so `tsc -b` (nodenext) doesn't type-check tscircuit's shipped .ts sources.
@@ -121,6 +121,46 @@ describe('compile (pure)', () => {
     const a = compile(load('cat')).netlist.board
     const b = compile(load('cat'), { scale: 1.15 }).netlist.board
     assert.ok(b.width > a.width * 1.14)
+  })
+
+  /** Where a landmark's centre maps on a plain (uncut) board: the compiler's toBoard. */
+  const mapped = (spec: IntentSpec, board: { width: number; height: number }, id: string): Point => {
+    const [ymin, xmin, ymax, xmax] = spec.shape.box_2d
+    const box = spec.landmarks.find((l) => l.id === id)!.box_2d
+    const u = ((box[1] + box[3]) / 2 - xmin) / (xmax - xmin)
+    const v = ((box[0] + box[2]) / 2 - ymin) / (ymax - ymin)
+    return { x: (u - 0.5) * board.width, y: (0.5 - v) * board.height }
+  }
+
+  for (const imageAspect of [1, 16 / 9]) {
+    test(`a drawn battery puts the coin cell behind it (photo ${imageAspect.toFixed(2)}:1)`, () => {
+      const spec = load('circuit-sketch')
+      const { netlist } = compile(spec, { imageAspect })
+      const bat = netlist.parts.find((p) => p.kind === 'battery')!
+      const target = mapped(spec, netlist.board, 'battery')
+      const r = partRect(bat)
+      assert.ok(target.x > r.x0 && target.x < r.x1 && target.y > r.y0 && target.y < r.y1, `the drawn battery (${target.x.toFixed(1)}, ${target.y.toFixed(1)}) is over the holder`)
+      const plain = compile({ ...spec, power_at: undefined }, { imageAspect }).netlist.parts.find((p) => p.kind === 'battery')!
+      const d = (p: Point) => Math.hypot(p.x - target.x, p.y - target.y)
+      assert.ok(d(bat) < 12 && d(bat) < d(plain) - 5, `holder ${d(bat).toFixed(1)} mm from the drawn battery, ${d(plain).toFixed(1)} mm without power_at`)
+    })
+  }
+
+  test('power_at on a missing landmark changes nothing; on a crowded spot the holder still lands cleanly', () => {
+    const spec = load('heart')
+    assert.equal(compile({ ...spec, power_at: 'nowhere' }).code, compile(spec).code)
+    // A "battery" drawn right on the power switch's spot: the holder goes as near as it fits, never on the switch's holes.
+    const crowded = { ...spec, landmarks: [...spec.landmarks, { id: 'cell', label: 'cell', box_2d: [720, 450, 820, 550] }], power_at: 'cell' }
+    const { netlist } = compile(crowded)
+    const parts = netlist.parts
+    for (let i = 0; i < parts.length; i++)
+      for (let j = i + 1; j < parts.length; j++) if (parts[i].layer === parts[j].layer) assert.ok(!overlap(parts[i], parts[j]), `${parts[i].ref} overlaps ${parts[j].ref}`)
+    const bat = parts.find((p) => p.kind === 'battery')!
+    const r = partRect(bat)
+    // the centre pad (r 8.9 mm) is the same at any rotation
+    for (const h of parts.filter((p) => p.layer === 'top').flatMap(holesOf)) assert.ok(Math.hypot(h.x - bat.x, h.y - bat.y) > 8.9 + h.r, 'no front hole on the coin cell pad')
+    const plain = compile(spec).netlist.parts.find((p) => p.kind === 'battery')!
+    assert.ok(bat.y < plain.y - 3 && r.y0 > -netlist.board.height / 2, 'the holder moved toward the bottom tip and stays on the board')
   })
 })
 

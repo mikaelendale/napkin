@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import type { IntentSpec } from '../core/schema.js'
-import { BACK_LINE, placesPhrase, pluralise, summarize } from '../core/summary.js'
+import { BACK_LINE, BACK_LINE_DRAWN, placesPhrase, pluralise, summarize } from '../core/summary.js'
 
 const fixture = (name: string): IntentSpec =>
   JSON.parse(readFileSync(new URL(`../fixtures/${name}.json`, import.meta.url), 'utf8'))
@@ -28,6 +28,13 @@ test('robot: two groups get a count headline and one line each', () => {
 test('heart: toggle says flip the switch', () => {
   const s = summarize(fixture('heart'))
   assert.equal(s.headline, '2 red lights in the lobes. They light when you flip the switch on the bottom tip.')
+})
+
+test('circuit sketch: the bulb flips on at the switch, and the coin cell goes behind the drawn battery', () => {
+  const s = summarize(fixture('circuit-sketch'))
+  assert.equal(s.headline, 'A yellow light in the lightbulb. It lights when you flip the switch.')
+  assert.deepEqual(s.lines, [BACK_LINE_DRAWN])
+  assert.match(BACK_LINE_DRAWN, /on\/off switch/, 'the master switch is still mentioned')
 })
 
 test('flower: numbered labels collapse to a plural', () => {

@@ -5,6 +5,7 @@
 // `export default () => (<board ...>...</board>)`, built with @tscircuit/eval as
 // fsMap { "index.tsx": code }, mainComponentPath "index.tsx".
 import { BATTERY_PADS, CAD_MODELS, COURTYARD, HOLES, LED_PART, PARTS, resistorFor } from './hardware.js'
+import { designedArtLines, designedShape } from './shape.js'
 import { LIMITS, type IntentSpec, type LedColor } from './schema.js'
 
 export type Layer = 'top' | 'bottom'
@@ -49,6 +50,8 @@ export type Netlist = {
   nudged: string[]
   /** The drawing's own lines on the top silkscreen (mm, board coordinates), already kept off pads, holes and the edge. */
   silkscreen?: Point[][]
+  /** The designed art's length in mm, and how much of it is printed (the rest is over a part or too near the edge). */
+  art?: { drawnMm: number; printedMm: number }
 }
 
 export type CompileOptions = {
@@ -67,8 +70,12 @@ export type Compiled = {
   netlist: Netlist
   code: string
   stats: { leds: number; groups: number; currentMa: number; widthMm: number; heightMm: number }
-  /** Stretch: whether the board was cut to the drawing, and if not, one plain sentence why ("The drawing is too narrow for the coin cell, so the board is a circle."). */
-  cut?: { used: boolean; reason?: string }
+  /**
+   * Stretch: whether the board was cut to the drawing, and if not, one plain sentence why ("The drawing is too narrow
+   * for the coin cell, so the board is a circle."). source 'design': cut to the edge the agent designed
+   * (spec.design) rather than the one traced from the photo.
+   */
+  cut?: { used: boolean; reason?: string; source?: 'design' }
 }
 
 // ---------- geometry ----------
@@ -91,6 +98,7 @@ const MIN_KEPT = 0.8 // cleaning may drop at most 20% of the drawing's area
 // Print the drawing.
 const SILK_W = 0.2 // mm stroke (JLCPCB's minimum is 0.153)
 const SILK_EDGE = 0.5 // stroke edge to board edge
+const ART_EDGE = 1.5 // designed art: stroke edge to board edge
 const SILK_GAP = 0.15 // stroke edge to front parts and holes
 const SILK_MIN_LEN = 0.8 // drop crumbs shorter than this
 const SILK_MAX_PATHS = 80
@@ -718,20 +726,35 @@ function gridCandidates(kind: PartKind, b: Board, rotations: Part['rotation'][],
   return out.sort((p, q) => p.score - q.score)
 }
 
-/** Place the battery holder and master switch on the back where they cover the fewest resistors. */
-function placeBack(resistors: Part[], front: Part[], b: Board): { battery: Part; power: Part } {
+/**
+ * Place the battery holder and master switch on the back where they cover the fewest resistors.
+ * With a target (the battery drawn on the photo), the holder goes on the nearest spot to it that fits;
+ * if no spot near it leaves room for the switch, the usual search runs.
+ */
+function placeBack(resistors: Part[], front: Part[], b: Board, target?: Point): { battery: Part; power: Part } {
+  if (target) {
+    const near = pairBack(resistors, front, b, target)
+    if (near) return near
+  }
+  const any = pairBack(resistors, front, b)
+  if (!any) throw new Error(`board ${b.width}x${b.height} mm has no room for the coin cell holder and power switch`)
+  return any
+}
+
+function pairBack(resistors: Part[], front: Part[], b: Board, target?: Point): { battery: Part; power: Part } | undefined {
   const resRects = resistors.map((r) => grow(partRect(r), CLEARANCE))
   const covered = (rect: Rect) => resRects.reduce((s, r) => s + overlapArea(rect, r), 0)
   const frontHoles = holesOf(front)
   const frontRects = front.map((p) => grow(partRect(p), HOLE_KEEP))
   const mid = b.anchor ?? { x: 0, y: 0 } // the roomiest spot; the board centre unless the board is cut to a drawing
 
-  const batteries = gridCandidates(
-    'battery',
-    b,
-    [0, 90],
-    ({ x, y, rotation, rect }) => holesOnBatteryPads(x, y, rotation, frontHoles) * 1e6 + covered(rect) * 100 + Math.hypot(x - mid.x, y - mid.y) * 0.1,
-  )
+  // Near a target, distance leads (10 per mm) and a clash with a resistor costs more than moving 10 mm away.
+  const batteries = gridCandidates('battery', b, [0, 90], ({ x, y, rotation, rect }) => {
+    const holes = holesOnBatteryPads(x, y, rotation, frontHoles) * 1e6
+    return target
+      ? holes + covered(rect) * 1000 + Math.hypot(x - target.x, y - target.y) * 10
+      : holes + covered(rect) * 100 + Math.hypot(x - mid.x, y - mid.y) * 0.1
+  })
   if (!batteries.length) throw new Error(`board ${b.width}x${b.height} mm is too small for the coin cell holder`)
 
   let best: { bat: Candidate; sw: Candidate; score: number } | undefined
@@ -755,7 +778,7 @@ function placeBack(resistors: Part[], front: Part[], b: Board): { battery: Part;
     const score = bat.score + sw.score
     if (!best || score < best.score) best = { bat, sw, score }
   }
-  if (!best) throw new Error(`board ${b.width}x${b.height} mm has no room for the coin cell holder and power switch`)
+  if (!best || (target && best.bat.score >= 1e6)) return undefined
   return {
     battery: { ref: 'BAT1', kind: 'battery', props: {}, x: best.bat.x, y: best.bat.y, rotation: best.bat.rotation, layer: 'bottom' },
     power: { ref: 'SW_PWR', kind: 'slide_switch', props: {}, x: best.sw.x, y: best.sw.y, rotation: best.sw.rotation, layer: 'bottom' },
@@ -885,7 +908,8 @@ function place(spec: IntentSpec, board: Board): Netlist {
   }))
   for (const r of resistors) wanted.set(r.ref, { x: r.x, y: r.y })
 
-  const { battery, power } = placeBack(resistors, front, board)
+  const powerBox = spec.power_at ? landmark.get(spec.power_at)?.box_2d : undefined
+  const { battery, power } = placeBack(resistors, front, board, powerBox ? toBoard(spec, board, powerBox) : undefined)
   const back = [battery, power, ...resistors]
   relax(back, board, (p) => (p.kind === 'resistor' ? 1 : 0), 400, holesOf(front).map(holeRect))
 
@@ -941,14 +965,15 @@ type Fit = { netlist: Netlist } | { why: string }
  * the whole outline, starting from its roomiest point); if they still don't fit, the whole design grows in steps up
  * to 1.6x and 80 mm. Otherwise the caller falls back to the plain shape with the reason given here.
  */
-function fitToDrawing(spec: IntentSpec, opts: CompileOptions, traced: Point[], cutFrom: number): Fit {
+function fitToDrawing(spec: IntentSpec, opts: CompileOptions, traced: Point[], cutFrom: number, designed = false): Fit {
   const base = Math.max(opts.scale ?? 1, cutFrom)
   let cleaned = 0
   let tried = 0
   for (const k of CUT_STEPS) {
     const scale = base * k
     const frame = drawingFrame(spec, opts, scale)
-    const clean = cleanOutline(traced.map((p) => fromPhoto(spec, frame, p)))
+    const mm = traced.map((p) => fromPhoto(spec, frame, p))
+    const clean = designed ? smoothOutline(mm) : cleanOutline(mm)
     if (!clean || clean.kept < MIN_KEPT) continue
     cleaned++
     const bb = bboxOf(clean.outline)
@@ -971,9 +996,54 @@ function fitToDrawing(spec: IntentSpec, opts: CompileOptions, traced: Point[], c
       // no room for the coin cell holder at this size
     }
   }
-  if (!cleaned) return { why: "The drawing's outline is too thin or too broken to cut cleanly" }
-  if (!tried) return { why: `A board cut to the drawing would be more than ${CUT_MAX_MM} mm across` }
-  return { why: 'The drawing is too narrow for the coin cell' }
+  const what = designed ? 'designed shape' : 'drawing'
+  if (!cleaned) return { why: designed ? 'The designed shape crosses itself' : "The drawing's outline is too thin or too broken to cut cleanly" }
+  if (!tried) return { why: `A board cut to the ${what} would be more than ${CUT_MAX_MM} mm across` }
+  return { why: `The ${what} is too narrow for the coin cell` }
+}
+
+/** A designed edge is already smooth: just thin its points, and refuse it if it crosses itself or is tiny. */
+function smoothOutline(poly: Point[]): { outline: Point[]; kept: number } | null {
+  if (poly.length < 3 || Math.abs(polygonArea(poly)) < 25) return null
+  let outline = simplifyLoop(poly, 0.03)
+  for (let tol = 0.06; outline.length > 240; tol *= 1.5) outline = simplifyLoop(poly, tol)
+  outline = outline.map((p) => ({ x: round2(p.x), y: round2(p.y) })).filter((p, i, a) => i === 0 || p.x !== a[i - 1].x || p.y !== a[i - 1].y)
+  while (outline.length > 3 && outline[0].x === outline.at(-1)!.x && outline[0].y === outline.at(-1)!.y) outline.pop()
+  return outline.length >= 3 && isSimple(outline) ? { outline, kept: 1 } : null
+}
+
+/**
+ * The edge the agent designed (core/shape.ts), in photo space, and the spec framed on it: its shape box becomes the
+ * edge's bounding box, so a designed board is 50 mm on its long side like any other.
+ */
+function designedFrame(spec: IntentSpec, opts: CompileOptions): { spec: IntentSpec; curve: Point[] } | null {
+  const curve = designedShape(spec.design, opts.imageAspect ?? 1)?.photo
+  if (!curve || curve.length < 8) return null
+  const ys = curve.map((p) => p.y)
+  const xs = curve.map((p) => p.x)
+  const clamp = (v: number) => Math.min(1000, Math.max(0, v))
+  const box_2d = [clamp(Math.min(...ys)), clamp(Math.min(...xs)), clamp(Math.max(...ys)), clamp(Math.max(...xs))]
+  if (box_2d[2] - box_2d[0] < 1 || box_2d[3] - box_2d[1] < 1) return null
+  return { spec: { ...spec, shape: { ...spec.shape, box_2d } }, curve }
+}
+
+export type DesignedBoard = {
+  /** The designed edge: the same points in photo space (0-1000) and in mm on the first-size board. */
+  photo: Point[]
+  mm: Point[]
+  /** Whether the coin cell, switch and lights fit inside it (growing it up to 1.6x, like the build), and if not why. */
+  fits: boolean
+  why?: string
+}
+
+/** check_design's view of spec.design: the board it makes and whether everything fits. Null when there is no design. */
+export function designedBoard(spec: IntentSpec, imageAspect = 1): DesignedBoard | null {
+  const design = designedFrame(spec, { imageAspect })
+  if (!design) return null
+  const frame = drawingFrame(design.spec, { imageAspect }, 1)
+  const mm = design.curve.map((p) => fromPhoto(design.spec, frame, p))
+  const fit = fitToDrawing(design.spec, { imageAspect }, design.curve, 0, true)
+  return { photo: design.curve, mm, fits: 'netlist' in fit, ...('why' in fit ? { why: fit.why } : {}) }
 }
 
 /**
@@ -982,11 +1052,22 @@ function fitToDrawing(spec: IntentSpec, opts: CompileOptions, traced: Point[], c
  */
 function plan(spec: IntentSpec, opts: CompileOptions, cutFrom = 0): { netlist: Netlist; cut?: Compiled['cut'] } {
   let cut: Compiled['cut']
-  if (opts.drawing && opts.cutToDrawing !== false) {
-    const traced = opts.drawing.outline
-    const fit: Fit = traced && traced.length >= 3 ? fitToDrawing(spec, opts, traced, cutFrom) : { why: "The drawing's outline couldn't be found" }
-    if ('netlist' in fit) return { netlist: withDrawing(fit.netlist, spec, opts), cut: { used: true } }
-    cut = { used: false, reason: `${fit.why}, so the board is ${spec.shape.kind === 'circle' ? 'a circle' : 'a rounded rectangle'}.` }
+  if (opts.cutToDrawing !== false) {
+    // 1. The outline the agent designed. 2. The outline traced from the photo. 3. The plan's plain shape.
+    let why: string | undefined
+    const design = designedFrame(spec, opts)
+    if (design) {
+      const fit = fitToDrawing(design.spec, opts, design.curve, cutFrom, true)
+      if ('netlist' in fit) return { netlist: withDrawing(fit.netlist, design.spec, opts), cut: { used: true, source: 'design' } }
+      why = fit.why
+    }
+    if (opts.drawing) {
+      const traced = opts.drawing.outline
+      const fit: Fit = traced && traced.length >= 3 ? fitToDrawing(spec, opts, traced, cutFrom) : { why: "The drawing's outline couldn't be found" }
+      if ('netlist' in fit) return { netlist: withDrawing(fit.netlist, spec, opts), cut: { used: true } }
+      why ??= fit.why
+    }
+    if (why) cut = { used: false, reason: `${why}, so the board is ${spec.shape.kind === 'circle' ? 'a circle' : 'a rounded rectangle'}.` }
   }
   return { netlist: withDrawing(place(spec, boardFor(spec, opts)), spec, opts), cut }
 }
@@ -1007,10 +1088,15 @@ function resample(line: Point[], step: number): Point[] {
 
 const lineLength = (line: Point[]) => line.reduce((s, p, i) => (i ? s + Math.hypot(p.x - line[i - 1].x, p.y - line[i - 1].y) : 0), 0)
 
-/** Add the drawing's strokes to the top silkscreen, minus anything over a front part, a hole or too near the edge. */
+/**
+ * Add the art to the top silkscreen, minus anything over a front part, a hole or too near the edge: the strokes the
+ * agent designed (spec.design.art) when there are any, else the strokes traced from the photo.
+ */
 function withDrawing(netlist: Netlist, spec: IntentSpec, opts: CompileOptions): Netlist {
-  const strokes = opts.drawing?.strokes
-  if (!strokes?.length || opts.printDrawing === false) return netlist
+  if (opts.printDrawing === false) return netlist
+  const art = designedArtLines(spec.design, opts.imageAspect ?? 1)
+  const strokes = art.length ? art : opts.drawing?.strokes
+  if (!strokes?.length) return netlist
   const { board, parts } = netlist
   const frame = board.frame ?? board
   const poly = board.outline
@@ -1020,7 +1106,7 @@ function withDrawing(netlist: Netlist, spec: IntentSpec, opts: CompileOptions): 
     ...parts.filter((p) => p.layer === 'top').map((p) => grow(partRect(p), gap)),
     ...holesOf(parts).map((h) => grow({ x0: h.x, x1: h.x, y0: h.y, y1: h.y }, h.r + gap)),
   ]
-  const edge = SILK_EDGE + SILK_W / 2
+  const edge = (art.length ? ART_EDGE : SILK_EDGE) + SILK_W / 2
   const ok = (a: Point, b: Point) => {
     if (!pointInPolygon((a.x + b.x) / 2, (a.y + b.y) / 2, poly)) return false
     if (keepouts.some((r) => segmentHitsRect(a.x, a.y, b.x, b.y, r))) return false
@@ -1028,8 +1114,10 @@ function withDrawing(netlist: Netlist, spec: IntentSpec, opts: CompileOptions): 
     return true
   }
   const runs: Point[][] = []
+  let drawnMm = 0
   for (const stroke of strokes) {
     const pts = resample(stroke.map((p) => fromPhoto(spec, frame, p)), 0.3)
+    drawnMm += lineLength(pts)
     let run: Point[] = []
     for (let i = 0; i + 1 < pts.length; i++) {
       if (ok(pts[i], pts[i + 1])) {
@@ -1047,7 +1135,9 @@ function withDrawing(netlist: Netlist, spec: IntentSpec, opts: CompileOptions): 
     const longest = new Set([...silkscreen].sort((p, q) => lineLength(q) - lineLength(p)).slice(0, SILK_MAX_PATHS))
     silkscreen = silkscreen.filter((r) => longest.has(r))
   }
-  return { ...netlist, silkscreen: silkscreen.map((r) => r.map((p) => ({ x: round2(p.x), y: round2(p.y) }))) }
+  const printed = silkscreen.map((r) => r.map((p) => ({ x: round2(p.x), y: round2(p.y) })))
+  const artStats = art.length ? { art: { drawnMm: round2(drawnMm), printedMm: round2(printed.reduce((t, r) => t + lineLength(r), 0)) } } : {}
+  return { ...netlist, silkscreen: printed, ...artStats }
 }
 
 // ---------- netlist -> tscircuit ----------

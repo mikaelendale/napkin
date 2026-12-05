@@ -14,7 +14,7 @@ export function lightRows(spec: IntentSpec): LightRow[] {
   return spec.lights.map((l) => ({ at: l.at, label: labels.get(l.at) ?? l.at, color: l.color, group: l.group }))
 }
 
-export const GREEN_NOTE = 'Green on a coin cell is a yellow-green LED. Pick USB-C power for true green.'
+export const GREEN_NOTE = 'Green on a coin cell is a yellow-green LED: true green needs more voltage than a coin cell gives.'
 // Notes the agent writes when it swaps a colour the coin cell can't drive ("Pink needs more voltage ... so the eyes are red").
 const SWAP_NOTE = /\b(pink|blue|white|purple|violet|cyan|magenta|voltage)\b/i
 
@@ -25,7 +25,7 @@ const SWAP_NOTE = /\b(pink|blue|white|purple|violet|cyan|magenta|voltage)\b/i
 export function setLightColor(spec: IntentSpec, at: string, color: LedColor): IntentSpec {
   if (!spec.lights.some((l) => l.at === at)) return spec
   const lights = spec.lights.map((l) => (l.at === at ? { ...l, color } : l))
-  const notes = spec.notes.filter((n) => n !== GREEN_NOTE && !SWAP_NOTE.test(n))
+  const notes = spec.notes.filter((n) => !n.startsWith('Green on a coin cell') && !SWAP_NOTE.test(n))
   if (lights.some((l) => l.color === 'green')) notes.push(GREEN_NOTE)
   return { ...spec, lights, notes }
 }

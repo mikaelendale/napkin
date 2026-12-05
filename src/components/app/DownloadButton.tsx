@@ -1,4 +1,5 @@
 // "Download files": the fabrication zip for the current board (Gerbers, drill, BOM, CPL, source). See src/lib/export.ts.
+// The Board step's one blue key.
 import { useState } from 'react'
 import { Download, Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
@@ -40,14 +41,8 @@ export function DownloadButton({ circuitJson, code, name, disabled, className }:
   }
 
   return (
-    <Button
-      variant="outline"
-      size="sm"
-      className={className}
-      disabled={disabled || busy || circuitJson.length === 0}
-      onClick={download}
-    >
-      {busy ? <Loader2 className="animate-spin" /> : <Download />} Download files
+    <Button className={className} disabled={disabled || busy || circuitJson.length === 0} onClick={download} aria-busy={busy}>
+      {busy ? <Loader2 className="animate-spin" /> : <Download />} {busy ? 'Making the files…' : 'Download files'}
     </Button>
   )
 }

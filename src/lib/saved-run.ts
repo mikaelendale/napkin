@@ -1,6 +1,6 @@
 // A finished run (photo, agent steps, plan, board) that can be replayed without calling Gemini or building again.
 import type { IntentSpec } from '../../core/schema.js'
-import type { Board, Step } from '@/hooks/use-napkin'
+import type { Board, Step, TimedEvent } from '@/hooks/use-napkin'
 import type { Photo } from './photo'
 import type { Sample } from './samples'
 import type { Drawing } from './trace-photo'
@@ -15,6 +15,9 @@ export type SavedRun = {
   board: Board
   /** The traced doodle the board was cut to and printed with. Missing on runs saved before tracing. */
   drawing?: Drawing
+  /** Every agent event with its time (ms since the agent started), so a replay shows the thinking, the work log and
+   * the plan forming. Missing on runs saved before events were recorded: those replay their steps only. */
+  events?: TimedEvent[]
 }
 
 /** The file samples/hero/make-runs.ts writes next to each hero photo. */
@@ -28,6 +31,7 @@ type HeroRunFile = {
   agentMs: number
   board: Board
   drawing?: Drawing
+  events?: TimedEvent[]
 }
 
 /**
@@ -42,7 +46,17 @@ export async function loadHeroRun(sample: Sample, photo: Photo): Promise<SavedRu
     const run = (await res.json()) as HeroRunFile
     if (photo.bytes !== undefined && run.photoBytes !== photo.bytes) return undefined
     const { id: _id, ...rest } = photo
-    return { version: 1, savedAt: run.savedAt, photo: rest, steps: run.steps, spec: run.spec, agentMs: run.agentMs, board: run.board, drawing: run.drawing }
+    return {
+      version: 1,
+      savedAt: run.savedAt,
+      photo: rest,
+      steps: run.steps,
+      spec: run.spec,
+      agentMs: run.agentMs,
+      board: run.board,
+      drawing: run.drawing,
+      ...(run.events?.length ? { events: run.events } : {}),
+    }
   } catch {
     return undefined
   }

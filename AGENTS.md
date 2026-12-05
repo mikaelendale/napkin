@@ -40,7 +40,7 @@ Hackathon build: JustBuildLah, 5 Dec 2026. The full plan, phases and cut order a
 - `api/*.ts` handlers use the web signature: `export async function POST(request: Request): Promise<Response>`.
 - tscircuit (`@tscircuit/eval`) runs only in the browser, in a web worker. Never on the server.
 - Photos go up as JPEG data URLs of 1280 px or less (`photoToDataUrl`). Vercel rejects request bodies over 4.5 MB.
-- Model: `gemini-4-hydrogen` (Mastra id `google/gemini-4-hydrogen`). The key is in `.env.local` as `GOOGLE_GENERATIVE_AI_API_KEY` and `GEMINI_API_KEY`. Never commit it.
+- Model: `gemini-4-neon` (Mastra id `google/gemini-4-neon`; was hydrogen until 5 Dec 13:00, switched for accuracy; `GEMINI_MODEL` overrides). The key is in `.env.local` as `GOOGLE_GENERATIVE_AI_API_KEY` and `GEMINI_API_KEY`. Never commit it.
 - "Green" on the coin cell means yellow-green 575 nm (C2986030). True green needs 2.6 to 3.3 V, so it belongs with blue in the USB-C stretch.
 - tscircuit builds fetch KiCad footprints and supplier data over the network (about 3 s for a full badge). Expect warnings on every build; only `*_error` entries matter.
 - Look: shadcn/ui, Neutral, light mode, Geist Sans and Geist Mono. Greys for all UI; the only colour is the board and LED dots. Short sentence-case words: "Upload photo", "Build it", "Change it", "Download files".

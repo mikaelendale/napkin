@@ -33,7 +33,7 @@ export type E2EResult = {
   imageAspect: number // photo width / height, passed to the compiler
   nudged: string[]
   /** Board cut to the traced drawing? If not, why. Null when nothing was built. */
-  cut: { used: boolean; reason?: string } | null
+  cut: { used: boolean; reason?: string; source?: 'design' } | null
   traceMs: number // decoding the photo and tracing the doodle (in the browser this runs while the plan is on screen)
   errors: BuildError[] // *_error entries from the final build (empty = board is good)
   failure: string | null // designer or compiler exception, if any
@@ -166,7 +166,7 @@ async function runOne(file: string): Promise<E2EResult> {
   }
 
   // 2. check
-  r.check = checkDesign(r.spec)
+  r.check = checkDesign(r.spec, { imageAspect: r.imageAspect })
 
   // 3. compile + build (even if check has errors: the compiler must still not crash on what the agent sends)
   const traced = await traceFile(file, r.spec)
@@ -201,7 +201,7 @@ mkdirSync(RESULTS, { recursive: true })
 const pad = (s: string | number, n: number) => String(s).padEnd(n)
 const looks = [cutToDrawing ? '' : 'no cut', printDrawing ? '' : 'no print'].filter(Boolean).join(', ')
 console.log(`designer ${designerArg}${specOnly ? ' (saved specs)' : ''}, model ${MODEL}, ${images.length} doodle(s)${looks ? `, ${looks}` : ''}`)
-console.log(`${pad('doodle', 18)}${pad('lights', 8)}${pad('groups', 8)}${pad('check', 10)}${pad('errors', 8)}${pad('tries', 7)}${pad('cut', 6)}${pad('agent s', 9)}${pad('trace s', 9)}${pad('build s', 9)}total s`)
+console.log(`${pad('doodle', 18)}${pad('lights', 8)}${pad('groups', 8)}${pad('check', 10)}${pad('errors', 8)}${pad('tries', 7)}${pad('cut', 8)}${pad('agent s', 9)}${pad('trace s', 9)}${pad('build s', 9)}total s`)
 
 let bad = 0
 let runs = 0
@@ -214,9 +214,9 @@ for (const file of images) {
     writeFileSync(repeat > 1 ? path.join(REPEATS, `${r.name}-${i}.json`) : resultPath(r.name), JSON.stringify(r, null, 2) + '\n')
     spread.set(r.name, [...(spread.get(r.name) ?? []), r.agentMs / 1000])
     const checkCol = r.check ? (r.check.ok ? 'ok' : `${r.check.errors.length} err`) : '-'
-    const cutCol = !cutToDrawing ? 'off' : r.cut ? (r.cut.used ? 'yes' : 'no') : '-'
+    const cutCol = !cutToDrawing ? 'off' : r.cut ? (r.cut.used ? (r.cut.source === 'design' ? 'design' : 'trace') : 'no') : '-'
     console.log(
-      `${pad(repeat > 1 ? `${r.name}#${i}` : r.name, 18)}${pad(r.spec?.lights.length ?? '-', 8)}${pad(r.spec?.groups.length ?? '-', 8)}${pad(checkCol, 10)}${pad(r.failure ? 'FAIL' : r.errors.length, 8)}${pad(r.tries, 7)}${pad(cutCol, 6)}` +
+      `${pad(repeat > 1 ? `${r.name}#${i}` : r.name, 18)}${pad(r.spec?.lights.length ?? '-', 8)}${pad(r.spec?.groups.length ?? '-', 8)}${pad(checkCol, 10)}${pad(r.failure ? 'FAIL' : r.errors.length, 8)}${pad(r.tries, 7)}${pad(cutCol, 8)}` +
         `${pad((r.agentMs / 1000).toFixed(1), 9)}${pad((r.traceMs / 1000).toFixed(2), 9)}${pad((r.buildMs / 1000).toFixed(1), 9)}${(r.totalMs / 1000).toFixed(1)}`,
     )
     if (cutToDrawing && r.cut && !r.cut.used) console.log(`  not cut: ${r.cut.reason ?? '(no reason given)'}`)

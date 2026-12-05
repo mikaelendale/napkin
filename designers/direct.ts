@@ -4,6 +4,7 @@ import { GoogleGenAI, ThinkingLevel, type Content, type Part } from '@google/gen
 import { z } from 'zod/v4'
 import { checkDesign, type CheckResult } from '../core/check.js'
 import type { Designer, DesignEvent, DesignInput } from '../core/designer.js'
+import { ThoughtJoiner, checkEndSummary, checkStartSummary, cleanDraft, parsePartialJson } from '../core/live.js'
 import { RULES } from '../core/prompts/instructions.js'
 import { ALL_SKILL_BODIES } from '../core/prompts/skills.js'
 import { IntentSpec } from '../core/schema.js'
@@ -83,8 +84,15 @@ function ai(apiKey: string): GoogleGenAI {
 
 const LEVELS = { low: ThinkingLevel.LOW, medium: ThinkingLevel.MEDIUM, high: ThinkingLevel.HIGH } as const
 
-async function generate(apiKey: string, contents: Content[], signal: AbortSignal): Promise<string> {
-  const res = await ai(apiKey).models.generateContent({
+/** Drafts from the streamed answer, at most this often. */
+const DRAFT_EVERY_MS = 100
+
+/**
+ * One streamed call. Yields thought summaries and drafts as they arrive; returns the whole answer text.
+ * Thought parts (part.thought) are the model's thinking; the rest is the JSON answer, parsed as it grows.
+ */
+async function* generate(apiKey: string, contents: Content[], signal: AbortSignal, thoughts: ThoughtJoiner): AsyncGenerator<DesignEvent, string> {
+  const stream = await ai(apiKey).models.generateContentStream({
     model: MODEL,
     contents,
     config: {
@@ -92,26 +100,68 @@ async function generate(apiKey: string, contents: Content[], signal: AbortSignal
       responseMimeType: 'application/json',
       responseJsonSchema: responseSchema(),
       abortSignal: signal,
-      ...(THINKING === 'default' ? {} : { thinkingConfig: { thinkingLevel: LEVELS[THINKING] } }),
+      thinkingConfig: { ...(THINKING === 'default' ? {} : { thinkingLevel: LEVELS[THINKING] }), includeThoughts: true },
     },
   })
+  let text = ''
+  let lastDraftAt = 0
+  let lastDraftLen = 0
+  let lastDraft = ''
+  let wasThought = false
+  for await (const chunk of stream) {
+    if (signal.aborted) throw signal.reason
+    for (const part of chunk.candidates?.[0]?.content?.parts ?? []) {
+      if (!part.text) continue
+      if (part.thought) {
+        const piece = thoughts.piece(part.text, !wasThought)
+        wasThought = true
+        if (piece) yield { type: 'thought', text: piece }
+        continue
+      }
+      wasThought = false
+      text += part.text
+      const now = Date.now()
+      if (now - lastDraftAt >= DRAFT_EVERY_MS && text.length > lastDraftLen) {
+        const draft = cleanDraft(parsePartialJson(text))
+        const json = draft ? JSON.stringify(draft) : ''
+        lastDraftLen = text.length
+        if (draft && json !== lastDraft) {
+          lastDraftAt = now
+          lastDraft = json
+          yield { type: 'draft', spec: draft }
+        }
+      }
+    }
+  }
   if (signal.aborted) throw signal.reason
-  return res.text ?? ''
+  return text
+}
+
+/** The check in code, shown in the work log like the Mastra designer's check_design calls. */
+function* checkRows(n: number, value: unknown, check: CheckResult, revised: boolean): Generator<DesignEvent> {
+  const id = `check-${n}`
+  yield { type: 'tool', id, name: 'check_design', phase: 'start', summary: checkStartSummary(value, revised) }
+  yield { type: 'tool', id, name: 'check_design', phase: 'end', summary: checkEndSummary(check), ok: check.ok, ...(check.ok ? {} : { detail: check.errors }) }
 }
 
 async function* designDirect(input: DesignInput, apiKey: string, signal: AbortSignal, t0: number): AsyncIterable<DesignEvent> {
   yield { type: 'step', label: startLabel(input) }
   const contents = buildContents(input)
-  let answer = await generate(apiKey, contents, signal)
+  const thoughts = new ThoughtJoiner()
+  let answer = yield* generate(apiKey, contents, signal, thoughts)
   let { value, check } = parseAnswer(answer)
+  const first = cleanDraft(value)
+  if (first) yield { type: 'draft', spec: first }
   yield { type: 'step', label: draftLabel(value) ?? 'Drafted a design' }
+  yield* checkRows(1, value, check, false)
   yield { type: 'step', label: checkLabel(check) }
 
   if (!check.ok) {
     yield { type: 'step', label: FIXING_LABEL }
     const before = check.errors.length
-    answer = await generate(apiKey, retryContents(contents, answer, check), signal)
+    answer = yield* generate(apiKey, retryContents(contents, answer, check), signal, thoughts)
     ;({ value, check } = parseAnswer(answer))
+    yield* checkRows(2, value, check, true)
     yield { type: 'step', label: check.ok ? fixedLabel(before) : stillLabel(check) }
   }
 

@@ -3,6 +3,7 @@
 // Footprints and supplier parts are still fetched over the network during a build.
 import { createCircuitWebWorker, type CircuitWebWorker } from '@tscircuit/eval/worker'
 import workerUrl from '@tscircuit/eval/worker-entrypoint?url'
+import { CIRCUIT_EVENTS } from '../../core/build-log.js'
 
 // biome-ignore lint: circuit JSON is a large union; the viewers take it as-is.
 export type CircuitJson = any[]
@@ -28,15 +29,26 @@ export const isSuperseded = (err: unknown) => err instanceof BuildSupersededErro
 
 const BUILD_TIMEOUT_MS = 90_000
 
+/** A raw tscircuit build event (see core/build-log.ts for the ones forwarded). */
+export type BuildEventListener = (name: string, data: unknown) => void
+
 let workerPromise: Promise<CircuitWebWorker> | null = null
 let generation = 0
 let queue: Promise<unknown> = Promise.resolve()
+/** Who hears the running build's events. One build runs at a time, so one listener. */
+let listener: BuildEventListener | undefined
 
 function getWorker(): Promise<CircuitWebWorker> {
-  workerPromise ??= createCircuitWebWorker({ webWorkerBlobUrl: workerUrl }).catch((err) => {
-    workerPromise = null
-    throw err
-  })
+  workerPromise ??= createCircuitWebWorker({ webWorkerBlobUrl: workerUrl })
+    .then((worker) => {
+      // The worker keeps these and attaches them to every circuit it runs, so subscribe once per worker.
+      for (const name of CIRCUIT_EVENTS) worker.on(name, (data: unknown) => listener?.(name, data))
+      return worker
+    })
+    .catch((err) => {
+      workerPromise = null
+      throw err
+    })
   return workerPromise
 }
 
@@ -64,9 +76,10 @@ function summarize(circuitJson: CircuitJson, ms: number, thrown?: string): Build
   return { circuitJson, errors, warnings, ms }
 }
 
-async function runOnce(code: string): Promise<BuildResult> {
+async function runOnce(code: string, onEvent?: BuildEventListener): Promise<BuildResult> {
   const t0 = performance.now()
   const worker = await getWorker()
+  listener = onEvent
   let timer: ReturnType<typeof setTimeout> | undefined
   const timeout = new Promise<never>((_, reject) => {
     timer = setTimeout(() => reject(new Error(`build timed out after ${BUILD_TIMEOUT_MS / 1000} s`)), BUILD_TIMEOUT_MS)
@@ -93,6 +106,7 @@ async function runOnce(code: string): Promise<BuildResult> {
     return summarize(partial, Math.round(performance.now() - t0), err instanceof Error ? err.message : String(err))
   } finally {
     clearTimeout(timer)
+    listener = undefined
   }
 }
 
@@ -100,12 +114,13 @@ async function runOnce(code: string): Promise<BuildResult> {
  * Build `index.tsx` code (`export default () => (<board>…</board>)`) into Circuit JSON.
  * One worker, one build at a time. Calling again while a build runs supersedes it: the older
  * call rejects with BuildSupersededError and only the newest code is built next.
+ * onEvent hears this build's tscircuit events (autorouting progress and so on) while it runs.
  */
-export function buildBoard(code: string): Promise<BuildResult> {
+export function buildBoard(code: string, onEvent?: BuildEventListener): Promise<BuildResult> {
   const mine = ++generation
   const run = queue.then(async () => {
     if (mine !== generation) throw new BuildSupersededError()
-    const result = await runOnce(code)
+    const result = await runOnce(code, onEvent)
     if (mine !== generation) throw new BuildSupersededError()
     return result
   })

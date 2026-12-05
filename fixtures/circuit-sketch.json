@@ -1,0 +1,14 @@
+{
+  "theme": "circuit sketch board",
+  "shape": { "kind": "rounded_rect", "box_2d": [225, 205, 860, 805] },
+  "landmarks": [
+    { "id": "battery", "label": "battery", "box_2d": [236, 426, 340, 535] },
+    { "id": "lightbulb", "label": "lightbulb", "box_2d": [525, 290, 690, 370] },
+    { "id": "switch", "label": "switch", "box_2d": [625, 551, 790, 742] }
+  ],
+  "groups": [{ "id": "bulb", "trigger": "toggle", "control_at": "switch" }],
+  "lights": [{ "at": "lightbulb", "color": "yellow", "group": "bulb" }],
+  "power_at": "battery",
+  "notes": [],
+  "unsupported": []
+}

@@ -2,12 +2,27 @@
 @import "tw-animate-css";
 @import "@fontsource-variable/geist";
 @import "@fontsource-variable/geist-mono";
+@import "@fontsource-variable/doto/full.css";
+@import "@fontsource-variable/outfit";
 
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Outfit Variable", "Geist Variable", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "Geist Mono Variable", ui-monospace, monospace;
+  --font-dot: "Doto Variable", "Geist Mono Variable", ui-monospace, monospace;
+  --color-paper: var(--paper);
+  --color-sheet: var(--sheet);
+  --color-ink: var(--ink);
+  --color-blue: var(--blue);
+  --color-green: var(--green);
+  --color-alu-0: var(--alu-0);
+  --color-alu-1: var(--alu-1);
+  --color-alu-2: var(--alu-2);
+  --color-alu-3: var(--alu-3);
+  --color-screen: var(--screen);
+  --color-screen-fg: var(--screen-fg);
+  --color-screen-dim: var(--screen-dim);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -32,47 +47,160 @@
   --color-ring: var(--ring);
 }
 
+/* Napkin palette (docs/DESIGN.md). Paper, ink, one blue accent, circuit green for the board, aluminium greys. */
 :root {
+  --paper: #f5f3ec;
+  --sheet: #fdfcf9;
+  --ink: #171717;
+  --blue: #078aff;
+  --blue-deep: #0670d6;
+  --green: #1e5542;
+  --alu-0: #f0f0ed;
+  --alu-1: #e0e0dc;
+  --alu-2: #cbcbc7;
+  --alu-3: #a9a9a4;
+  --screen: #101010;
+  --screen-fg: #f2f2ee;
+  --screen-dim: #8c8c86;
+
   --radius: 0.625rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
+  --background: var(--paper);
+  --foreground: var(--ink);
+  --card: var(--sheet);
+  --card-foreground: var(--ink);
+  --popover: #fdfdfb;
+  --popover-foreground: var(--ink);
+  --primary: var(--blue);
+  --primary-foreground: #ffffff;
+  --secondary: var(--alu-1);
+  --secondary-foreground: var(--ink);
+  --muted: #ebe9e1;
+  --muted-foreground: #65645e;
+  --accent: #ebe9e1;
+  --accent-foreground: var(--ink);
+  --destructive: #d13b2f;
+  --border: rgb(23 23 23 / 0.12);
+  --input: rgb(23 23 23 / 0.16);
+  --ring: var(--blue);
+
+  /* Fine paper grain: ink-coloured noise at low alpha, tiled. */
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .09 0 0 0 0 .09 0 0 0 0 .09 0 0 0 .32 -.12'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  /* Brushed metal: faint horizontal streaks. */
+  --brush: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='b'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.004 .9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .5 -.12'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23b)'/%3E%3C/svg%3E");
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
+/* Paper: the page and anything analog. */
+@utility mat-paper {
+  background-color: var(--paper);
+  background-image: var(--grain);
+}
+
+/* A sheet lying on the paper: lighter stock, grain, a soft contact shadow. */
+@utility mat-sheet {
+  background-color: var(--sheet);
+  background-image: var(--grain);
+  border-radius: 3px;
+  box-shadow:
+    0 0 0 1px rgb(23 23 23 / 0.05),
+    0 1px 2px rgb(23 23 23 / 0.06),
+    0 18px 40px -24px rgb(23 23 23 / 0.35);
+}
+
+/* Aluminium device body: brushed, lit from above, with a bright top edge and a dark bottom edge. */
+@utility mat-alu {
+  background-color: var(--alu-1);
+  background-image: var(--brush), linear-gradient(180deg, #ebebe7 0%, #dcdcd8 55%, #d2d2cd 100%);
+  border-radius: 22px;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.85),
+    inset 0 -1px 0 rgb(23 23 23 / 0.1),
+    0 0 0 1px rgb(23 23 23 / 0.08),
+    0 2px 3px rgb(23 23 23 / 0.06),
+    0 24px 48px -30px rgb(23 23 23 / 0.45);
+}
+
+/* The screen set into the aluminium: black glass, a faint glare top-left, sunk into the bezel. */
+@utility mat-screen {
+  color: var(--screen-fg);
+  background-color: var(--screen);
+  background-image:
+    radial-gradient(120% 80% at 0% 0%, rgb(255 255 255 / 0.07), transparent 55%),
+    linear-gradient(180deg, #141414, #0b0b0b);
+  border-radius: 12px;
+  box-shadow:
+    inset 0 2px 6px rgb(0 0 0 / 0.7),
+    inset 0 0 0 1px rgb(255 255 255 / 0.04),
+    0 1px 0 rgb(255 255 255 / 0.7),
+    0 -1px 0 rgb(23 23 23 / 0.25);
+}
+
+/* The studio: a light grey seamless sweep the 3D board stands in. */
+@utility mat-studio {
+  background-color: var(--alu-1);
+  background-image:
+    var(--grain),
+    radial-gradient(70% 55% at 50% 62%, rgb(23 23 23 / 0.1), transparent 70%),
+    radial-gradient(120% 90% at 50% 20%, #f4f4f1 0%, #e2e2de 55%, #d3d3ce 100%);
+}
+
+/* Keys. Aluminium key: light cap, bright top edge, darker skirt underneath. Pressed: sinks 1 px. */
+@utility key-alu {
+  color: var(--ink);
+  background-image: linear-gradient(180deg, #f8f8f5 0%, #e7e7e3 100%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.95),
+    0 0 0 1px rgb(23 23 23 / 0.13),
+    0 1.5px 0 1px rgb(23 23 23 / 0.09);
+  &:hover { background-image: linear-gradient(180deg, #fbfbf9 0%, #ececE8 100%); }
+  &:active, &[aria-pressed='true'] {
+    transform: translateY(1px);
+    background-image: linear-gradient(180deg, #e4e4e0 0%, #ececE8 100%);
+    box-shadow: inset 0 1px 2px rgb(23 23 23 / 0.16), 0 0 0 1px rgb(23 23 23 / 0.14);
+  }
+}
+
+/* The one blue key per step. */
+@utility key-blue {
+  color: #fff;
+  background-image: linear-gradient(180deg, #2597ff 0%, #0781f3 100%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.35),
+    0 0 0 1px rgb(5 92 184 / 0.75),
+    0 1.5px 0 1px rgb(4 64 130 / 0.45);
+  &:hover { background-image: linear-gradient(180deg, #34a0ff 0%, #128af8 100%); }
+  &:active {
+    transform: translateY(1px);
+    background-image: linear-gradient(180deg, #0778e3 0%, #1088f5 100%);
+    box-shadow: inset 0 1px 3px rgb(0 0 0 / 0.25), 0 0 0 1px rgb(5 92 184 / 0.8);
+  }
+}
+
+/* A key set into the black screen (e.g. the mic or tabs on the device). */
+@utility key-ink {
+  color: var(--screen-fg);
+  background-image: linear-gradient(180deg, #2a2a29 0%, #1d1d1c 100%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.09), 0 0 0 1px rgb(0 0 0 / 0.6), 0 1.5px 0 1px rgb(0 0 0 / 0.35);
+  &:hover { background-image: linear-gradient(180deg, #323231 0%, #232322 100%); }
+  &:active { transform: translateY(1px); box-shadow: inset 0 1px 3px rgb(0 0 0 / 0.5), 0 0 0 1px rgb(0 0 0 / 0.6); }
+}
+
+/* Dot-matrix numbers: round dots, tabular. */
+@utility font-dots {
+  font-family: var(--font-dot);
+  font-variation-settings: 'ROND' 100;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+
+/* Tiny label engraved into aluminium or printed beside a screen. */
+@utility engraved {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  line-height: 1;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgb(23 23 23 / 0.55);
 }
 
 @layer base {
@@ -80,6 +208,108 @@
     @apply border-border outline-ring/50;
   }
   body {
-    @apply bg-background text-foreground font-sans antialiased;
+    @apply text-foreground font-sans antialiased mat-paper;
   }
+}
+
+/* The mascot (brand icon). reading: eyes look across, sparks pulse in turn. done: sparks pop once, one blink. */
+.mascot svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.mascot .nk-eye, .mascot .nk-smile, .mascot .nk-spark { transform-box: fill-box; transform-origin: center; }
+.mascot[data-mood='reading'] .nk-eye,
+.mascot[data-mood='reading'] .nk-smile { animation: nk-look 2.4s var(--ease-out) infinite; }
+.mascot[data-mood='reading'] .nk-spark { animation: nk-pulse 1.2s ease-in-out infinite; }
+.mascot[data-mood='reading'] .nk-s2 { animation-delay: 0.15s; }
+.mascot[data-mood='reading'] .nk-s3 { animation-delay: 0.3s; }
+.mascot[data-mood='done'] .nk-spark { animation: nk-pop 520ms var(--ease-out) both; }
+.mascot[data-mood='done'] .nk-s2 { animation-delay: 60ms; }
+.mascot[data-mood='done'] .nk-s3 { animation-delay: 120ms; }
+.mascot[data-mood='done'] .nk-eye { animation: nk-blink 360ms ease-in-out 260ms both; }
+@keyframes nk-look {
+  0%, 12% { transform: translateX(0); }
+  30%, 46% { transform: translateX(-26px); }
+  64%, 82% { transform: translateX(24px); }
+  100% { transform: translateX(0); }
+}
+@keyframes nk-pulse {
+  0%, 100% { opacity: 0.25; }
+  40% { opacity: 1; }
+}
+@keyframes nk-pop {
+  from { opacity: 0; transform: scale(0.6); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes nk-blink {
+  0%, 100% { transform: scaleY(1); }
+  45% { transform: scaleY(0.12); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mascot * { animation: none !important; }
+}
+
+
+/* Alu rail for segmented controls (tabs): the key-alu cap without hover/press, since the rail itself never moves. */
+@utility seg-alu {
+  background-image: linear-gradient(180deg, #ececE8 0%, #dfdfdb 100%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.9),
+    inset 0 -1px 0 rgb(23 23 23 / 0.06),
+    0 0 0 1px rgb(23 23 23 / 0.12),
+    0 1px 0 1px rgb(23 23 23 / 0.06);
+}
+
+/* A slip of paper floating over the page (popovers): sheet stock and grain, softer corners, a lifted paper shadow. */
+@utility mat-slip {
+  background-color: var(--sheet);
+  background-image: var(--grain);
+  border-radius: 12px;
+  box-shadow:
+    0 0 0 1px rgb(23 23 23 / 0.08),
+    0 2px 4px rgb(23 23 23 / 0.06),
+    0 18px 36px -18px rgb(23 23 23 / 0.4);
+}
+
+/* A small screen chip floating over the page (tooltips). */
+@utility mat-chip {
+  color: var(--screen-fg);
+  background-color: #151515;
+  background-image: linear-gradient(180deg, #1b1b1b, #111111);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.07),
+    0 0 0 1px rgb(0 0 0 / 0.55),
+    0 8px 18px -8px rgb(23 23 23 / 0.5);
+}
+
+/* Toasts are a small screen card. Unlayered and specific enough to beat sonner's own injected styles. */
+[data-sonner-toaster] [data-sonner-toast][data-styled='true'].napkin-toast {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  padding: 14px 16px;
+  color: var(--screen-fg);
+  background-color: #141414;
+  background-image:
+    radial-gradient(120% 90% at 0% 0%, rgb(255 255 255 / 0.07), transparent 55%),
+    linear-gradient(180deg, #181818, #0d0d0d);
+  border: 0;
+  border-radius: 12px;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.06),
+    0 0 0 1px rgb(0 0 0 / 0.6),
+    0 14px 30px -14px rgb(23 23 23 / 0.55);
+}
+[data-sonner-toaster] [data-sonner-toast][data-styled='true'].napkin-toast [data-description] {
+  color: var(--screen-dim);
+}
+[data-sonner-toaster] [data-sonner-toast][data-styled='true'].napkin-toast [data-icon] {
+  color: var(--screen-dim);
+}
+[data-sonner-toaster] [data-sonner-toast][data-styled='true'][data-type='success'].napkin-toast [data-icon] {
+  color: var(--blue);
+}
+[data-sonner-toaster] [data-sonner-toast][data-styled='true'].napkin-toast [data-close-button] {
+  color: var(--screen-fg);
+  background: #1d1d1c;
+  border-color: rgb(255 255 255 / 0.12);
+}
+[data-sonner-toaster] [data-sonner-toast][data-styled='true'].napkin-toast:focus-visible {
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.6), 0 0 0 3px var(--blue);
 }

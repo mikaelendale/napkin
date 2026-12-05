@@ -42,6 +42,43 @@ export const Light = z.object({
   group: Id.describe('group id'),
 })
 
+/** A point on the photo: [y, x], each 0 to 1000, like box_2d. */
+export const Point2D = z.array(z.number().min(0).max(1000)).length(2).describe('[y, x], 0 to 1000 like box_2d')
+
+/**
+ * The board the agent designs (core/shape.ts draws it). The edge is built from simple shapes on the photo that are
+ * joined into one and rounded: a cat is a circle head and two triangle ears. The art is a few clean strokes printed
+ * on the board. Flat objects (one `kind` and the fields that kind uses) keep the schema easy for Gemini.
+ */
+export const SHAPE_KINDS = ['ellipse', 'rect', 'polygon', 'spline'] as const
+export const ShapePart = z.object({
+  kind: z.enum(SHAPE_KINDS).describe('ellipse: fills box (a circle if the box is square on the photo); rect: box with corners rounded by round; polygon: straight sides through points (a triangle ear); spline: a smooth closed curve through points'),
+  box: Box2D.optional().describe('ellipse and rect: [ymin, xmin, ymax, xmax]'),
+  points: z.array(Point2D).max(24).optional().describe('polygon and spline: [y, x] points in order around the shape'),
+  round: z.number().min(0).max(1).optional().describe('rect: 0 square corners, 1 fully round ends'),
+})
+
+export const ART_KINDS = ['circle', 'ellipse', 'arc', 'line', 'polyline', 'rect'] as const
+export const ArtPart = z.object({
+  kind: z.enum(ART_KINDS).describe('circle and ellipse: the outline of box; arc: part of that ellipse from `from` to `to`; line: two points; polyline: points, smooth curves them; rect: box outline with round corners'),
+  box: Box2D.optional(),
+  points: z.array(Point2D).max(16).optional(),
+  from: z.number().optional().describe('arc start, degrees clockwise from 3 o\'clock (a smile: from 30 to 150)'),
+  to: z.number().optional().describe('arc end, degrees'),
+  smooth: z.boolean().optional().describe('polyline: draw a smooth curve through the points'),
+  closed: z.boolean().optional().describe('polyline: join the last point to the first'),
+  round: z.number().min(0).max(1).optional().describe('rect: corner rounding'),
+  mirror: z.boolean().optional().describe('also draw it mirrored about mirror_x (one eye ring makes both)'),
+})
+
+export const BoardDesign = z.object({
+  intent: z.string().describe('one line: the product, e.g. "cat badge: round head, two pointed ears, eyes that glow"'),
+  mirror_x: z.number().min(0).max(1000).optional().describe("x of the product's vertical centre line: every part is also mirrored about it. Omit for lopsided products"),
+  fillet_mm: z.number().min(2.5).max(10).optional().describe('corner radius in mm after joining (default 3)'),
+  parts: z.array(ShapePart).min(1).max(12).describe('the shapes that make the board edge, joined into one'),
+  art: z.array(ArtPart).max(12).optional().describe('the printed line drawing: a few confident strokes'),
+})
+
 export const Unsupported = z.object({
   ask: z.string().describe('what the drawing asked for, e.g. "tail wags"'),
   reason: z.string().describe('one plain sentence why Napkin can not do it'),
@@ -53,6 +90,10 @@ export const IntentSpec = z.object({
   landmarks: z.array(Landmark),
   groups: z.array(Group),
   lights: z.array(Light),
+  power_at: Id.optional().describe(
+    'landmark id where the drawing shows a battery or cell; the coin cell goes on the back behind it. Omit when none is drawn',
+  ),
+  design: BoardDesign.optional().describe('the board you design: its edge from simple shapes, and its printed art'),
   notes: z.array(z.string()).describe('plain-English notes for the user, e.g. colour swaps'),
   unsupported: z.array(Unsupported),
 })
@@ -61,6 +102,9 @@ export type Box2D = z.infer<typeof Box2D>
 export type Landmark = z.infer<typeof Landmark>
 export type Group = z.infer<typeof Group>
 export type Light = z.infer<typeof Light>
+export type ShapePart = z.infer<typeof ShapePart>
+export type ArtPart = z.infer<typeof ArtPart>
+export type BoardDesign = z.infer<typeof BoardDesign>
 export type IntentSpec = z.infer<typeof IntentSpec>
 export type LedColor = (typeof COLORS)[number]
 export type Trigger = (typeof TRIGGERS)[number]

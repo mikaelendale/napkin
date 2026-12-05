@@ -2,11 +2,14 @@
 // Photo + note -> load reading-doodles -> draft -> check_design -> (errors: load design-review, fix, check) -> IntentSpec.
 import { Agent } from '@mastra/core/agent'
 import { StreamErrorRetryProcessor } from '@mastra/core/processors'
+import { RequestContext } from '@mastra/core/request-context'
 import { createSkill } from '@mastra/core/skills'
 import { createTool } from '@mastra/core/tools'
 import { z } from 'zod/v4'
 import { checkDesign } from '../core/check.js'
 import type { Designer, DesignEvent, DesignInput } from '../core/designer.js'
+import { imageAspect } from '../core/image-size.js'
+import { ThoughtJoiner, checkEndSummary, checkStartSummary, cleanDraft, skillEndSummary, skillStartSummary } from '../core/live.js'
 import { INSTRUCTIONS } from '../core/prompts/instructions.js'
 import { SKILLS } from '../core/prompts/skills.js'
 import { IntentSpec } from '../core/schema.js'
@@ -40,7 +43,11 @@ const checkDesignTool = createTool({
   // The full IntentSpec shape, so Gemini sends a real draft (an empty-object schema makes it send {}).
   inputSchema: IntentSpec,
   outputSchema: CheckOutput,
-  execute: async (draft) => checkDesign(draft),
+  // The photo's width / height comes in the request context, so a designed outline is also measured in mm.
+  execute: async (draft, ctx) => {
+    const aspect = ctx?.requestContext?.get('imageAspect' as never)
+    return checkDesign(draft, { imageAspect: typeof aspect === 'number' ? aspect : undefined })
+  },
 })
 
 /**
@@ -74,7 +81,10 @@ function getAgent(apiKey: string): Agent {
   return a
 }
 
-const providerOptions = THINKING === 'default' ? undefined : { google: { thinkingConfig: { thinkingLevel: THINKING } } }
+// includeThoughts: Gemini's thought summaries stream as reasoning chunks, shown live as "thinking".
+const providerOptions = {
+  google: { thinkingConfig: { ...(THINKING === 'default' ? {} : { thinkingLevel: THINKING }), includeThoughts: true } },
+}
 
 export function buildMessages(input: DesignInput) {
   const content: ({ type: 'image'; image: string; mimeType: string } | { type: 'text'; text: string })[] = []
@@ -99,6 +109,116 @@ export type TraceState = {
 }
 
 export const newTraceState = (edit = false): TraceState => ({ drafted: false, edit, drafts: new Map() })
+
+/** Live output state for one design (shared by both turns): thought joining and draft throttling. */
+export type LiveState = {
+  thoughts: ThoughtJoiner
+  newBlock: boolean
+  lastDraftAt: number
+  checks: number
+  ids: number
+  /** Skill names by tool call id: a tool-result may come without its args. */
+  skills: Map<string, string>
+  /** The last draft sent, as JSON: a partial that adds nothing usable is not sent again. */
+  lastDraft: string
+}
+export const newLiveState = (): LiveState => ({
+  thoughts: new ThoughtJoiner(),
+  newBlock: false,
+  lastDraftAt: 0,
+  checks: 0,
+  ids: 0,
+  skills: new Map(),
+  lastDraft: '',
+})
+
+/** Drafts from the streamed answer, at most this often. */
+export const DRAFT_EVERY_MS = 100
+
+const skillName = (args: any): string | undefined => {
+  const name = args?.name ?? args?.skill ?? args?.skillName
+  return typeof name === 'string' && name ? name : undefined
+}
+
+/**
+ * Turn one fullStream chunk into live events: thoughts, the work log (tool start/end) and drafts. Pure apart from
+ * `now`, so it can be tested. The step labels (labelsForChunk) are separate and unchanged.
+ */
+export function liveForChunk(chunk: Chunk, live: LiveState, trace: TraceState, now = Date.now()): DesignEvent[] {
+  const p = chunk.payload ?? {}
+  const id = () => String(p.toolCallId ?? `t${++live.ids}`)
+  switch (chunk.type) {
+    case 'reasoning-start':
+      live.newBlock = true
+      return []
+    case 'reasoning-delta': {
+      const text = live.thoughts.piece(String(p.text ?? ''), live.newBlock)
+      live.newBlock = false
+      return text ? [{ type: 'thought', text }] : []
+    }
+    case 'tool-call': {
+      if (p.toolName === 'skill') {
+        const callId = id()
+        const name = skillName(p.args)
+        if (name) live.skills.set(callId, name)
+        return [{ type: 'tool', id: callId, name: 'skill', phase: 'start', summary: skillStartSummary(name) }]
+      }
+      if (p.toolName === 'skill_read' || p.toolName === 'skill_search')
+        return [{ type: 'tool', id: id(), name: p.toolName, phase: 'start', summary: p.toolName === 'skill_read' ? 'Reading a skill file' : 'Searching the skills' }]
+      if (p.toolName === 'check_design') {
+        const out: DesignEvent[] = []
+        const draft = cleanDraft(p.args)
+        if (draft) {
+          live.lastDraftAt = now
+          live.lastDraft = JSON.stringify(draft)
+          out.push({ type: 'draft', spec: draft })
+        }
+        live.checks += 1
+        out.push({ type: 'tool', id: id(), name: 'check_design', phase: 'start', summary: checkStartSummary(p.args, live.checks > 1 || trace.drafted) })
+        return out
+      }
+      return []
+    }
+    case 'tool-result': {
+      if (p.toolName === 'skill') {
+        const callId = id()
+        const name = skillName(p.args) ?? live.skills.get(callId)
+        return [{ type: 'tool', id: callId, name: 'skill', phase: 'end', summary: skillEndSummary(name), ok: true }]
+      }
+      if (p.toolName === 'skill_read' || p.toolName === 'skill_search')
+        return [{ type: 'tool', id: id(), name: p.toolName, phase: 'end', summary: p.toolName === 'skill_read' ? 'Read a skill file' : 'Searched the skills', ok: true }]
+      if (p.toolName === 'check_design') {
+        const r = CheckOutput.safeParse(p.result)
+        if (!r.success) return [{ type: 'tool', id: id(), name: 'check_design', phase: 'end', summary: 'The check gave no result', ok: false }]
+        return [
+          {
+            type: 'tool',
+            id: id(),
+            name: 'check_design',
+            phase: 'end',
+            summary: checkEndSummary(r.data),
+            ok: r.data.ok,
+            ...(r.data.ok ? {} : { detail: r.data.errors }),
+          },
+        ]
+      }
+      return []
+    }
+    case 'tool-error':
+      return [{ type: 'tool', id: id(), name: String(p.toolName ?? 'tool'), phase: 'end', summary: 'The tool failed', ok: false, detail: [errorMessage(p.error).slice(0, 160)] }]
+    case 'object': {
+      if (now - live.lastDraftAt < DRAFT_EVERY_MS) return []
+      const draft = cleanDraft(chunk.object)
+      const json = draft ? JSON.stringify(draft) : ''
+      if (!draft || json === live.lastDraft) return []
+      live.lastDraftAt = now
+      live.lastDraft = json
+      return [{ type: 'draft', spec: draft }]
+    }
+    default:
+      return []
+  }
+}
 
 /** Turn one fullStream chunk into zero or more plain trace labels. Pure, so it can be tested. */
 export function labelsForChunk(chunk: Chunk, state: TraceState): string[] {
@@ -144,7 +264,13 @@ export type StreamFn = (
 ) => Promise<{ fullStream: AsyncIterable<Chunk>; object: PromiseLike<unknown> | unknown }>
 
 /** Run one turn, yield its trace labels, and return the answer: the first draft check_design approved, else the structured object. */
-async function* turn(stream: StreamFn, messages: Msg[], signal: AbortSignal, state: TraceState): AsyncGenerator<DesignEvent, unknown> {
+async function* turn(
+  stream: StreamFn,
+  messages: Msg[],
+  signal: AbortSignal,
+  state: TraceState,
+  live: LiveState = newLiveState(),
+): AsyncGenerator<DesignEvent, unknown> {
   // Once check_design approves a draft, that draft is the answer: stop instead of waiting ~3 s for the model to repeat it.
   const stop = new AbortController()
   const output = await stream(messages, AbortSignal.any([signal, stop.signal]))
@@ -153,6 +279,8 @@ async function* turn(stream: StreamFn, messages: Msg[], signal: AbortSignal, sta
   for await (const chunk of output.fullStream) {
     if (chunk.type === 'error') throw chunk.payload?.error ?? new Error('Gemini stream error')
     if (chunk.type === 'object-result') answer = chunk.object
+    // Live events first (the tool row starts before its step label lands), then the plain step labels.
+    for (const event of liveForChunk(chunk, live, state)) yield event
     for (const label of labelsForChunk(chunk, state)) yield { type: 'step', label }
     if (state.approved !== undefined && IntentSpec.safeParse(state.approved).success) {
       answer = state.approved
@@ -175,8 +303,9 @@ export async function* designWith(input: DesignInput, stream: StreamFn, signal: 
   const step = (label: string): DesignEvent => ((last = label), { type: 'step', label })
 
   const state = newTraceState(Boolean(input.current))
+  const live = newLiveState()
   let answer: unknown
-  for (const it = turn(stream, messages, signal, state); ; ) {
+  for (const it = turn(stream, messages, signal, state, live); ; ) {
     const r = await it.next()
     if (r.done) {
       answer = r.value
@@ -186,7 +315,8 @@ export async function* designWith(input: DesignInput, stream: StreamFn, signal: 
     yield r.value
   }
 
-  let check = checkDesign(answer)
+  const aspect = imageAspect(input.image)
+  let check = checkDesign(answer, { imageAspect: aspect })
   if (!check.ok) {
     if (last !== checkLabel(check)) yield step(checkLabel(check))
     yield step(FIXING_LABEL)
@@ -198,8 +328,8 @@ export async function* designWith(input: DesignInput, stream: StreamFn, signal: 
     const again = newTraceState(true)
     again.drafted = true // its draft is a revision: "Checking the revised design"
     const before = check.errors.length
-    answer = yield* turn(stream, retry, signal, again)
-    check = checkDesign(answer)
+    answer = yield* turn(stream, retry, signal, again, live)
+    check = checkDesign(answer, { imageAspect: aspect })
     yield step(check.ok ? fixedLabel(before) : stillLabel(check))
   }
 
@@ -210,19 +340,21 @@ export async function* designWith(input: DesignInput, stream: StreamFn, signal: 
 }
 
 const streamFor =
-  (apiKey: string): StreamFn =>
+  (apiKey: string, aspect?: number): StreamFn =>
   (messages, signal) =>
     getAgent(apiKey).stream(messages as never, {
       maxSteps: 6,
       structuredOutput: { schema: IntentSpec, jsonPromptInjection: 'auto' },
       abortSignal: signal,
       providerOptions,
+      ...(aspect ? { requestContext: new RequestContext([['imageAspect', aspect]]) } : {}),
     }) as never
 
 export const mastraDesigner: Designer = {
   async *run(input: DesignInput): AsyncIterable<DesignEvent> {
     const t0 = Date.now()
     validateInput(input)
-    yield* resilient(({ apiKey, signal }) => designWith(input, streamFor(apiKey), signal, t0))
+    const aspect = imageAspect(input.image)
+    yield* resilient(({ apiKey, signal }) => designWith(input, streamFor(apiKey, aspect), signal, t0))
   },
 }

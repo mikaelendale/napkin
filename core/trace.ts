@@ -92,12 +92,10 @@ export function traceDoodleReport(img: RGBAImage, shapeBox: Box2D, opts: TraceOp
     }
     region = within(dist, cw, ch, 2)
   } else {
-    // No outline: the board is Gemini's shape, so print what lies inside the shape box (grown 2%).
+    // No outline: the board is Gemini's shape, so print only what lies inside the shape box.
     region = new Uint8Array(cw * ch)
-    const gx = 0.02 * (shapePx.x1 - shapePx.x0)
-    const gy = 0.02 * (shapePx.y1 - shapePx.y0)
-    for (let y = Math.max(0, Math.floor(shapePx.y0 - gy)); y < Math.min(ch, Math.ceil(shapePx.y1 + gy)); y++)
-      for (let x = Math.max(0, Math.floor(shapePx.x0 - gx)); x < Math.min(cw, Math.ceil(shapePx.x1 + gx)); x++) region[y * cw + x] = 1
+    for (let y = Math.max(0, Math.floor(shapePx.y0)); y < Math.min(ch, Math.ceil(shapePx.y1)); y++)
+      for (let x = Math.max(0, Math.floor(shapePx.x0)); x < Math.min(cw, Math.ceil(shapePx.x1)); x++) region[y * cw + x] = 1
   }
 
   // 3. Strokes: the ink inside the region (an arrow crossing the edge is cut there; notes mostly outside drop whole), thinned and traced.
@@ -524,6 +522,19 @@ function simplifyClosed(ring: Pt[], eps: number): Pt[] {
   return [...a.slice(0, -1), ...b.slice(0, -1)]
 }
 
+/** Chaikin corner cutting on an open line (ends stay put): turns a pixel staircase into a smooth pen line. */
+function chaikin(pts: Pt[]): Pt[] {
+  if (pts.length < 3) return pts
+  const out: Pt[] = [pts[0]]
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = pts[i]
+    const b = pts[i + 1]
+    out.push({ x: 0.75 * a.x + 0.25 * b.x, y: 0.75 * a.y + 0.25 * b.y }, { x: 0.25 * a.x + 0.75 * b.x, y: 0.25 * a.y + 0.75 * b.y })
+  }
+  out.push(pts[pts.length - 1])
+  return out
+}
+
 /** Circular moving average over a closed pixel chain. */
 function smoothRing(ring: Pt[], k: number): Pt[] {
   const n = ring.length
@@ -560,8 +571,13 @@ function strokeLines(ink: Uint8Array, region: Uint8Array, w: number, h: number, 
   const pieces = components(skel, w, h)
   const minLen = Math.max(3, Math.round(sz * 0.015))
   for (let i = 0; i < skel.length; i++) if (pieces.labels[i] && pieces.sizes[pieces.labels[i]] < minLen) skel[i] = 0
-  const lines = traceSkeleton(skel, w).filter((l) => l.length >= 2 && pathLength(l) >= 3)
-  let eps = 0.6
+  // Lines shorter than 2% of the drawing are noise (paper grain, a dot of ink), not pen strokes.
+  const minStroke = Math.max(3, sz * 0.02)
+  const lines = traceSkeleton(skel, w)
+    .filter((l) => l.length >= 2 && pathLength(l) >= minStroke)
+    .map((l) => chaikin(chaikin(l)))
+  // Simplify to 0.3% of the drawing: smooth curves, no visible facets.
+  let eps = Math.max(0.5, sz * 0.003)
   let out = lines.map((l) => simplifyOpen(l, eps))
   while (out.reduce((n, l) => n + l.length, 0) > maxPoints && eps < 8) {
     eps *= 1.5

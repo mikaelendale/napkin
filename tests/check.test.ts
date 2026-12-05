@@ -185,6 +185,46 @@ describe('errors', () => {
   })
 })
 
+describe('the drawn battery (power_at)', () => {
+  /** The cat with a battery drawn on its forehead. */
+  function withBattery(): IntentSpec {
+    const s = cat()
+    s.landmarks.push({ id: 'battery', label: 'battery', box_2d: [180, 450, 260, 550] })
+    s.power_at = 'battery'
+    return s
+  }
+
+  test('the circuit sketch fixture and a battery on the cat pass, with no unused-landmark warning', () => {
+    const sketch = JSON.parse(readFileSync(new URL('../fixtures/circuit-sketch.json', import.meta.url), 'utf8'))
+    assert.deepEqual(checkDesign(sketch), { ok: true, errors: [], warnings: [] })
+    assert.deepEqual(checkDesign(withBattery()), { ok: true, errors: [], warnings: [] })
+  })
+
+  test('missing landmark', () => {
+    const s = withBattery()
+    s.power_at = 'cell'
+    hasError(errorsOf(s), 'power_at', '"cell"', "doesn't exist")
+  })
+
+  test('outside the shape', () => {
+    const s = withBattery()
+    s.landmarks[3].box_2d = [0, 0, 40, 40]
+    hasError(errorsOf(s), '"battery"', 'outside the board shape')
+  })
+
+  test('holds a light', () => {
+    const s = withBattery()
+    s.power_at = 'left_eye'
+    hasError(errorsOf(s), '"left_eye"', 'battery', 'also has a light')
+  })
+
+  test('holds a control', () => {
+    const s = withBattery()
+    s.power_at = 'nose'
+    hasError(errorsOf(s), '"nose"', 'battery', 'button', '"eyes"')
+  })
+})
+
 describe('warnings', () => {
   test('group with no lights', () => {
     const s = cat()

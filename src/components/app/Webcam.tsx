@@ -1,7 +1,9 @@
-// Live webcam capture for the Draw step: hold the card inside the dashed frame, press Capture (or Space).
+// Live webcam capture for the Draw step: a viewfinder on black screen glass. Hold the card inside the frame, press
+// Take photo (or Space).
 // The preview can be mirrored like a selfie; the captured photo never is, so handwriting reads the right way round.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Camera, CameraOff, FlipHorizontal2, RectangleHorizontal, RectangleVertical } from 'lucide-react'
+import { Engraved } from '@/components/brand/materials'
 import { Button } from '@/components/ui/button'
 import { useElementSize } from '@/hooks/use-element-size'
 import { useCamera } from '@/hooks/use-camera'
@@ -99,10 +101,16 @@ export function Webcam({ onCapture, onCancel }: WebcamProps) {
   const err = cam.error ? ERRORS[cam.error] : undefined
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-3">
+    <div className="flex h-full min-h-0 flex-1 flex-col gap-4">
+      <div className="flex items-center justify-between gap-3">
+        <Engraved>Camera</Engraved>
+        <Engraved className="hidden sm:inline">Space takes the photo · Esc cancels</Engraved>
+      </div>
+
+      {/* The viewfinder: black screen glass, the live picture, and a frame with corner marks for the card. */}
       <div
         ref={previewRef}
-        className="relative min-h-[320px] flex-1 overflow-hidden rounded-lg bg-neutral-950 md:min-h-0"
+        className="mat-screen relative min-h-[320px] flex-1 overflow-hidden rounded-[10px] md:min-h-0"
         aria-label="Camera preview"
       >
         <video
@@ -117,38 +125,40 @@ export function Webcam({ onCapture, onCancel }: WebcamProps) {
 
         {frame && !err && (
           <div
-            className="pointer-events-none absolute rounded-md border-2 border-dashed border-white/90"
+            className="pointer-events-none absolute rounded-[6px]"
             style={{
               left: frame.x,
               top: frame.y,
               width: frame.width,
               height: frame.height,
-              // White dashes with a thin dark ring inside and out, so the frame reads on a white card and on a dark room.
-              boxShadow: 'inset 0 0 0 1px rgb(0 0 0 / 0.55), 0 0 0 1px rgb(0 0 0 / 0.55), 0 0 0 9999px rgb(0 0 0 / 0.45)',
+              // A faint edge plus a dimmed room outside the frame, so the card's place reads on any background.
+              boxShadow: 'inset 0 0 0 1px rgb(255 255 255 / 0.35), 0 0 0 9999px rgb(0 0 0 / 0.5)',
             }}
-          />
+          >
+            <FrameCorners />
+          </div>
         )}
 
         {!err && (
-          <p className="pointer-events-none absolute inset-x-0 top-3 text-center text-sm text-white/90">
+          <p className="pointer-events-none absolute inset-x-0 top-3 text-center font-mono text-xs tracking-[0.04em] text-screen-fg/90">
             {ready ? 'Hold the card inside the frame' : 'Starting camera…'}
           </p>
         )}
 
         {err && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-6 text-center text-white">
-            <CameraOff className="size-8 text-white/70" strokeWidth={1.5} />
-            <div className="space-y-1">
-              <p className="font-medium">{err.title}</p>
-              <p className="text-sm text-white/70">{err.body}</p>
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 p-6 text-center">
+            <CameraOff className="size-8 text-screen-dim" strokeWidth={1.5} />
+            <div className="space-y-1.5">
+              <p className="text-[17px] font-medium text-screen-fg">{err.title}</p>
+              <p className="text-sm text-screen-dim">{err.body}</p>
             </div>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap justify-center gap-2">
               {err.retry && (
                 <Button size="sm" variant="secondary" onClick={cam.retry}>
                   Try again
                 </Button>
               )}
-              <Button size="sm" variant="ghost" className="text-white hover:bg-white/10 hover:text-white" onClick={onCancel}>
+              <Button size="sm" variant="ghost" className="text-screen-fg hover:bg-white/10 active:bg-white/15" onClick={onCancel}>
                 Upload a photo instead
               </Button>
             </div>
@@ -161,20 +171,19 @@ export function Webcam({ onCapture, onCancel }: WebcamProps) {
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        <Button onClick={capture} disabled={!ready || Boolean(err)}>
-          <Camera /> Capture
+        <Button size="lg" onClick={capture} disabled={!ready || Boolean(err)}>
+          <Camera /> Take photo
         </Button>
-        <Button variant="ghost" onClick={onCancel}>
+        <Button size="lg" variant="outline" onClick={onCancel}>
           Cancel
         </Button>
-        <span className="text-muted-foreground hidden text-xs sm:inline">Space to capture</span>
-        <div className="ml-auto flex items-center gap-1">
+        <div className="ml-auto flex items-center gap-1.5">
           {cam.devices.length > 1 && (
             <select
               aria-label="Camera"
               value={cam.deviceId ?? ''}
               onChange={(e) => cam.choose(e.target.value)}
-              className="border-input focus-visible:ring-ring/50 h-8 max-w-48 truncate rounded-md border bg-transparent px-2 text-sm outline-none focus-visible:ring-[3px]"
+              className="key-alu h-8 max-w-48 truncate rounded-[8px] px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-blue/40"
             >
               {cam.devices.map((d) => (
                 <option key={d.id} value={d.id}>
@@ -184,28 +193,32 @@ export function Webcam({ onCapture, onCancel }: WebcamProps) {
             </select>
           )}
           <Button
-            variant="ghost"
-            size="icon"
-            className="size-8"
+            variant="outline"
+            size="icon-sm"
             onClick={() => setLandscape((l) => !l)}
             aria-label={landscape ? 'Tall card' : 'Wide card'}
             title={landscape ? 'Tall card' : 'Wide card'}
           >
             {landscape ? <RectangleVertical /> : <RectangleHorizontal />}
           </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            className={cn('size-8', mirrored && 'bg-muted')}
-            onClick={toggleMirror}
-            aria-label="Mirror preview"
-            aria-pressed={mirrored}
-            title="Mirror preview"
-          >
+          <Button variant="outline" size="icon-sm" onClick={toggleMirror} aria-label="Mirror preview" aria-pressed={mirrored} title="Mirror preview">
             <FlipHorizontal2 />
           </Button>
         </div>
       </div>
     </div>
+  )
+}
+
+/** Viewfinder corner marks around the card frame. */
+function FrameCorners() {
+  const corner = 'absolute size-6 border-white'
+  return (
+    <>
+      <span aria-hidden className={cn(corner, '-top-px -left-px rounded-tl-[6px] border-t-[2.5px] border-l-[2.5px]')} />
+      <span aria-hidden className={cn(corner, '-top-px -right-px rounded-tr-[6px] border-t-[2.5px] border-r-[2.5px]')} />
+      <span aria-hidden className={cn(corner, '-bottom-px -left-px rounded-bl-[6px] border-b-[2.5px] border-l-[2.5px]')} />
+      <span aria-hidden className={cn(corner, '-right-px -bottom-px rounded-br-[6px] border-r-[2.5px] border-b-[2.5px]')} />
+    </>
   )
 }

@@ -164,7 +164,7 @@ The IntentSpec is the only thing the agent produces and the only thing the rest 
     { "at": "left_eye", "color": "red", "group": "eyes" },
     { "at": "right_eye", "color": "red", "group": "eyes" }
   ],
-  "notes": ["Pink needs more voltage than a coin cell gives, so the eyes are red. Pick USB-C power for pink."],
+  "notes": ["Pink needs more voltage than a coin cell gives, so the eyes are red."],
   "unsupported": []
 }
 ```

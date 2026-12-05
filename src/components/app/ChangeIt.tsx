@@ -1,8 +1,9 @@
 // "Change it": type a change, or say it. The words go through the same agent and the board rebuilds by itself.
+// Look: the text box is a strip of the device's black screen, the mic and "Change it" are aluminium keys; while
+// listening the mic key turns blue and the line under it counts the seconds, so it is clear the mic is live.
 import { useEffect, useRef, useState } from 'react'
 import { ArrowRight, Loader2, Mic, RotateCcw, Square } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import type { Friendly } from '@/lib/errors'
 import { cn } from '@/lib/utils'
 import { startRecording, transcribe, voiceSupported, VoiceError, type Recording } from '@/lib/voice'
@@ -25,6 +26,8 @@ export function ChangeIt({ busy, phase, pending, error, onSubmit, disabled, clas
   const [text, setText] = useState('')
   const [voice, setVoice] = useState<Voice>('idle')
   const [voiceError, setVoiceError] = useState<string>()
+  const [listenStart, setListenStart] = useState(0)
+  const [now, setNow] = useState(0)
   const recRef = useRef<Recording | null>(null)
   const levelRef = useRef<HTMLSpanElement>(null)
   const wasBusy = useRef(busy)
@@ -36,6 +39,13 @@ export function ChangeIt({ busy, phase, pending, error, onSubmit, disabled, clas
   }, [busy, error])
 
   useEffect(() => () => recRef.current?.cancel(), [])
+
+  // The seconds counter while the mic is live.
+  useEffect(() => {
+    if (voice !== 'listening') return
+    const id = window.setInterval(() => setNow(Date.now()), 250)
+    return () => window.clearInterval(id)
+  }, [voice])
 
   const locked = disabled || busy || voice !== 'idle'
   const submit = (value = text) => {
@@ -59,6 +69,9 @@ export function ChangeIt({ busy, phase, pending, error, onSubmit, disabled, clas
         },
       })
       recRef.current = rec
+      const t0 = Date.now()
+      setListenStart(t0)
+      setNow(t0)
       setVoice('listening')
       const audio = await rec.done
       recRef.current = null
@@ -75,18 +88,19 @@ export function ChangeIt({ busy, phase, pending, error, onSubmit, disabled, clas
     }
   }
 
+  const seconds = Math.max(0, Math.floor((now - listenStart) / 1000))
   const status = busy
     ? phase === 'build'
       ? 'Rebuilding the board…'
       : 'Reading your change…'
     : voice === 'listening'
-      ? 'Listening. Click the mic to stop.'
+      ? `Listening · ${seconds} s. Click the mic to stop.`
       : voice === 'transcribing'
         ? 'Turning your words into text…'
         : undefined
 
   return (
-    <div className={cn('space-y-1.5', className)}>
+    <div className={cn('flex min-w-0 flex-col gap-1.5', className)}>
       <form
         className="flex items-center gap-2"
         onSubmit={(e) => {
@@ -94,47 +108,59 @@ export function ChangeIt({ busy, phase, pending, error, onSubmit, disabled, clas
           submit()
         }}
       >
-        <Input
+        <input
           value={busy && pending ? pending : text}
           onChange={(e) => setText(e.target.value)}
           readOnly={locked}
-          placeholder={voice === 'listening' ? 'Listening…' : 'Change it: "make the eyes green"'}
+          disabled={disabled && !busy}
+          placeholder={voice === 'listening' ? 'Listening…' : 'Change it: “make the eyes green”'}
           aria-label="Change it"
-          className="h-9"
+          className={cn(
+            'mat-screen h-10 min-w-0 flex-1 rounded-[9px] px-4 text-sm text-screen-fg outline-none placeholder:text-screen-dim focus-visible:ring-2 focus-visible:ring-blue/70 disabled:opacity-60',
+            busy && 'text-screen-dim',
+          )}
         />
         {voiceSupported() && (
           <Button
             type="button"
             variant={voice === 'listening' ? 'default' : 'outline'}
             size="icon"
-            className="size-9 shrink-0"
+            className="size-10 shrink-0"
             onClick={() => void onMic()}
             disabled={disabled || busy || voice === 'transcribing'}
             aria-label={voice === 'listening' ? 'Stop recording' : 'Say the change'}
             title={voice === 'listening' ? 'Stop recording' : 'Say the change'}
           >
-            {voice === 'listening' ? <Square className="size-3.5 fill-current" /> : voice === 'transcribing' ? <Loader2 className="animate-spin" /> : <Mic />}
+            {voice === 'listening' ? (
+              <Square className="size-3.5 fill-current" />
+            ) : voice === 'transcribing' ? (
+              <Loader2 className="animate-spin" />
+            ) : (
+              <Mic />
+            )}
           </Button>
         )}
-        <Button type="submit" className="h-9 shrink-0" disabled={locked || !text.trim()}>
-          {busy ? <Loader2 className="animate-spin" /> : <ArrowRight />} Change it
+        <Button type="submit" variant="outline" className="shrink-0" disabled={locked || !text.trim()}>
+          {busy ? <Loader2 className="animate-spin" /> : <ArrowRight />} <span className="max-sm:sr-only">Change it</span>
         </Button>
       </form>
 
       {status ? (
-        <p className="text-muted-foreground animate-in fade-in flex items-center gap-2 text-xs duration-300">
-          {voice === 'listening' && <span ref={levelRef} className="bg-foreground size-2 rounded-full opacity-25 transition-opacity duration-75" />}
+        <p className="animate-in fade-in flex items-center gap-2 px-1 text-xs text-ink/65 duration-300" role="status">
+          {voice === 'listening' && (
+            <span ref={levelRef} className="size-2 rounded-full bg-blue opacity-25 transition-opacity duration-75" />
+          )}
           {status}
         </p>
       ) : error ? (
-        <div role="alert" className="animate-in fade-in flex flex-wrap items-center gap-x-3 gap-y-1 text-xs duration-300">
+        <div role="alert" className="animate-in fade-in flex flex-wrap items-center gap-x-3 gap-y-1 px-1 text-xs duration-300">
           <span className="font-medium">{error.message} The board is unchanged.</span>
           <Button type="button" variant="ghost" size="sm" className="h-6 px-2 text-xs" onClick={() => submit(error.text)}>
             <RotateCcw className="size-3" /> {error.action}
           </Button>
         </div>
       ) : voiceError ? (
-        <p role="alert" className="animate-in fade-in text-xs font-medium duration-300">
+        <p role="alert" className="animate-in fade-in px-1 text-xs font-medium duration-300">
           {voiceError}
         </p>
       ) : null}

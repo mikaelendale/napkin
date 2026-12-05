@@ -2,7 +2,7 @@
 import type { CheckResult } from '../core/check.js'
 import type { DesignEvent, DesignInput } from '../core/designer.js'
 
-export const MODEL = process.env.GEMINI_MODEL ?? 'gemini-4-hydrogen'
+export const MODEL = process.env.GEMINI_MODEL ?? 'gemini-4-neon'
 
 export type Photo = { mimeType: string; base64: string }
 

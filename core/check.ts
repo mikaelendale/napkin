@@ -1,9 +1,20 @@
 // check_design: the agent calls this as a tool, and the app runs it after every design.
 // Every error is one plain sentence that names the id at fault and the fix, so the agent can repair
 // its draft from the messages alone. Rules: docs/PLAN.md "Validation" and "Hardware vocabulary".
+import { designedBoard } from './compile.js'
+import { insidePolygon, narrowestNeck, type Pt } from './outline.js'
+import { designedArtLines, designedShape, invalidArt } from './shape.js'
 import { IntentSpec, LIMITS, type Box2D, type Group } from './schema.js'
 
 export type CheckResult = { ok: boolean; errors: string[]; warnings: string[] }
+
+/** imageAspect: the photo's width / height, so the designed edge is drawn in the photo's true proportions. */
+export type CheckOptions = { imageAspect?: number }
+
+/** Designed edges: a part narrower than this (mm, on the 50 mm board) that splits the board in two is an error. */
+export const MIN_NECK_MM = 12
+/** A design part with less than this share inside the finished edge was lost (cut off, or not touching the rest). */
+const PART_KEPT = 0.5
 
 /** Coin-cell budget with every light on: LIMITS.maxLights x LIMITS.ledTargetMa (12 mA). */
 export const BUDGET_MA = LIMITS.maxLights * LIMITS.ledTargetMa
@@ -55,7 +66,7 @@ function countBy<T>(items: T[], key: (t: T) => string): Map<string, number> {
   return m
 }
 
-export function checkDesign(input: unknown): CheckResult {
+export function checkDesign(input: unknown, opts: CheckOptions = {}): CheckResult {
   const parsed = IntentSpec.safeParse(input)
   if (!parsed.success) {
     const errors = parsed.error.issues.map((i) => {
@@ -72,6 +83,11 @@ export function checkDesign(input: unknown): CheckResult {
   const warnings: string[] = []
   const landmarks = new Map(spec.landmarks.map((l) => [l.id, l] as const))
   const groups = new Map(spec.groups.map((g) => [g.id, g] as const))
+  // With a designed edge, "on the board" means inside it; otherwise inside the plan's shape.
+  const curve = designedShape(spec.design, opts.imageAspect ?? 1)?.photo ?? null
+  const onBoard = (box: Box2D) => (curve ? insidePolygon(boxCenter(box), curve) : insideShape(spec, box))
+  const offBoard = curve ? 'sits outside the designed board' : 'sits outside the board shape'
+  const moveIn = curve ? 'Move its box onto the product, or grow the design parts to take it in.' : 'Move its box inside shape.box_2d or make the shape bigger.'
 
   // Limits
   if (spec.lights.length > LIMITS.maxLights) {
@@ -106,8 +122,8 @@ export function checkDesign(input: unknown): CheckResult {
     const lm = landmarks.get(light.at)
     if (!lm) {
       errors.push(`Light at "${light.at}" points to landmark "${light.at}", which doesn't exist. Add the landmark or move the light.`)
-    } else if (!insideShape(spec, lm.box_2d)) {
-      errors.push(`Landmark "${lm.id}" has a light but sits outside the board shape. Move its box inside shape.box_2d or make the shape bigger.`)
+    } else if (!onBoard(lm.box_2d)) {
+      errors.push(`Landmark "${lm.id}" has a light but ${offBoard}. ${moveIn}`)
     }
   }
   for (const [at, n] of countBy(spec.lights, (l) => l.at)) {
@@ -135,8 +151,8 @@ export function checkDesign(input: unknown): CheckResult {
       errors.push(`Group "${g.id}" puts its ${what} on landmark "${g.control_at}", which doesn't exist. Add the landmark or pick an existing one.`)
       continue
     }
-    if (!insideShape(spec, ctrl.box_2d)) {
-      errors.push(`Landmark "${ctrl.id}" holds the ${what} for group "${g.id}" but sits outside the board shape. Move its box inside shape.box_2d or make the shape bigger.`)
+    if (!onBoard(ctrl.box_2d)) {
+      errors.push(`Landmark "${ctrl.id}" holds the ${what} for group "${g.id}" but ${offBoard}. ${moveIn}`)
     }
     if (lightAts.has(ctrl.id)) {
       errors.push(`The ${what} for group "${g.id}" sits on landmark "${ctrl.id}", which also has a light. Put the ${what} on a landmark without a light.`)
@@ -156,6 +172,30 @@ export function checkDesign(input: unknown): CheckResult {
     }
   }
 
+  // The drawn battery: the coin cell goes on the back behind it
+  if (spec.power_at !== undefined) {
+    const at = spec.power_at
+    const lm = landmarks.get(at)
+    if (!lm) {
+      errors.push(`power_at points to landmark "${at}", which doesn't exist. Add a landmark on the drawn battery or remove power_at.`)
+    } else {
+      if (!onBoard(lm.box_2d)) {
+        errors.push(`Landmark "${at}" marks the battery but ${offBoard}. ${curve ? 'Point power_at at a battery on the product' : 'Move its box inside shape.box_2d'}, or remove power_at.`)
+      }
+      if (lightAts.has(at)) {
+        errors.push(`Landmark "${at}" marks the battery but also has a light. Give the light its own landmark.`)
+      }
+      for (const g of spec.groups) {
+        if (g.control_at === at) {
+          errors.push(`Landmark "${at}" marks the battery but also holds the ${controlName(g)} for group "${g.id}". Give the battery and the ${controlName(g)} their own landmarks.`)
+        }
+      }
+    }
+  }
+
+  // The designed board: its edge and its art
+  if (spec.design) designErrors(spec, curve, opts, errors, warnings)
+
   // Warnings
   const lightGroups = new Set(spec.lights.map((l) => l.group))
   for (const g of spec.groups) {
@@ -164,11 +204,54 @@ export function checkDesign(input: unknown): CheckResult {
   }
   const badBox = (b: Box2D) => b[0] >= b[2] || b[1] >= b[3]
   if (badBox(spec.shape.box_2d)) warnings.push('The shape box is empty or upside down: ymin must be less than ymax and xmin less than xmax.')
-  const used = new Set([...lightAts, ...spec.groups.flatMap((g) => (g.control_at ? [g.control_at] : []))])
+  const used = new Set([
+    ...lightAts,
+    ...spec.groups.flatMap((g) => (g.control_at ? [g.control_at] : [])),
+    ...(spec.power_at ? [spec.power_at] : []),
+  ])
   for (const l of spec.landmarks) {
     if (badBox(l.box_2d)) warnings.push(`The box for landmark "${l.id}" is empty or upside down: ymin must be less than ymax and xmin less than xmax.`)
-    if (!used.has(l.id)) warnings.push(`Landmark "${l.id}" isn't used by any light or control.`)
+    if (!used.has(l.id)) warnings.push(`Landmark "${l.id}" isn't used by any light, control or battery.`)
   }
 
   return { ok: errors.length === 0, errors, warnings }
+}
+
+/** "[y, x]" of a photo point, as the agent writes them. */
+const at = (p: Pt) => `[${Math.round(p.y)}, ${Math.round(p.x)}]`
+
+/** The designed board: every part drawn and joined, no thin necks, room for the parts, art on the board. */
+function designErrors(spec: IntentSpec, curve: Pt[] | null, opts: CheckOptions, errors: string[], warnings: string[]) {
+  const design = spec.design!
+  const shape = designedShape(design, opts.imageAspect ?? 1)
+  for (const bad of shape?.invalid ?? []) errors.push(`design.parts[${bad.index}] (${design.parts[bad.index].kind}) ${bad.why}.`)
+  for (const bad of invalidArt(design)) errors.push(`design.art[${bad.index}] (${design.art![bad.index].kind}) ${bad.why}.`)
+  if (!shape || !curve) {
+    errors.push('The design parts make no board. Give at least one ellipse or rect with a real box.')
+    return
+  }
+  const lost = shape.partsKept.flatMap((k, i) => (k < PART_KEPT && !shape.invalid.some((b) => b.index === i) ? [i] : []))
+  for (const i of lost) {
+    errors.push(
+      `design.parts[${i}] (${design.parts[i].kind}) is lost from the board: it doesn't overlap the main body, or it is thinner than ${(2 * shape.filletMm).toFixed(0)} mm so the rounding removes it. Overlap it with the body and make it wider.`,
+    )
+  }
+  if (shape.pieces > 1 && !lost.length) errors.push('The design parts make separate pieces. Overlap every part with the main body so the board is one piece.')
+  const board = designedBoard(spec, opts.imageAspect ?? 1)
+  if (!board) return
+  const neck = narrowestNeck(board.mm, MIN_NECK_MM)
+  if (neck) {
+    errors.push(
+      `The board is only ${neck.width.toFixed(0)} mm wide between ${at(board.photo[neck.i])} and ${at(board.photo[neck.j])}. Keep it at least ${MIN_NECK_MM} mm wide there: widen the part or overlap the parts more.`,
+    )
+  }
+  if (!board.fits) {
+    errors.push(
+      `The coin cell holder (32 x 22 mm) and the parts don't fit on the board (${board.why?.toLowerCase() ?? 'no room'}). Give the product a bigger, rounder main body.`,
+    )
+  }
+  designedArtLines(design, opts.imageAspect ?? 1).forEach((line, i) => {
+    const out = line.filter((p) => !insidePolygon(p, curve)).length
+    if (out > 0.2 * line.length) warnings.push(`Art line ${i + 1} runs off the board, so that part of it isn't printed. Keep the art inside the edge.`)
+  })
 }

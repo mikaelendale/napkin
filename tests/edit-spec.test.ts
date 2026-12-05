@@ -34,6 +34,14 @@ test('setLightColor drops the agent\'s colour-swap note and tracks the yellow-gr
   assert.deepEqual(back.notes, [], 'no green light left, so no green note')
 })
 
+test('colour notes say what happened and promise no option the app lacks', () => {
+  assert.doesNotMatch(GREEN_NOTE, /usb|pick/i)
+  for (const n of cat.notes) assert.doesNotMatch(n, /usb|pick/i)
+  // a run saved with the old wording gets the new note, once
+  const old = { ...cat, notes: ['Green on a coin cell is a yellow-green LED. Pick USB-C power for true green.'] }
+  assert.deepEqual(setLightColor(old, 'left_eye', 'green').notes, [GREEN_NOTE])
+})
+
 test('setLightColor ignores an unknown landmark', () => {
   assert.equal(setLightColor(cat, 'tail', 'green'), cat)
 })

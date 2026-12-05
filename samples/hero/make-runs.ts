@@ -1,18 +1,22 @@
 // Saves a real run for each hero sample, so "Try a sample" still works if Gemini fails on stage.
 // Photo -> designer (live) -> checkDesign -> compile -> build in Node, written to samples/hero/<id>.run.json.
 // The doodle is traced too (scripts/read-image.ts): the board is cut to its outline and printed with it, and the run
-// keeps the drawing so a replay builds the same board. Run it after swapping a hero photo:
+// keeps the drawing so a replay builds the same board. It also records every agent event with its time and the build
+// log, so the fallback replay shows the thinking, the work log, the plan forming and the build. Run it after swapping
+// a hero photo:
 //   pnpm exec tsx --env-file=.env.local samples/hero/make-runs.ts [cat robot heart] [--designer mastra|direct]
 // After a compiler or tracer change, rebuild the boards from the saved plans (no Gemini):
 //   pnpm exec tsx samples/hero/make-runs.ts --rebuild [cat robot heart]
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
+import { BuildLog, CIRCUIT_EVENTS } from '../../core/build-log.js'
 import { checkDesign } from '../../core/check.js'
 import { buildWithRetry } from '../../core/compile.js'
 import type { DesignEvent } from '../../core/designer.js'
 import { IntentSpec } from '../../core/schema.js'
 import { MODEL, pickDesigner, type DesignerName } from '../../designers/index.js'
 import { traceFile } from '../../scripts/read-image.js'
+import { compactEvents, type TimedEvent } from '../../src/lib/live-events.js'
 
 const DIR = import.meta.dirname
 const PHOTO = /^(cat|robot|heart)\.(png|jpe?g|webp)$/i
@@ -21,12 +25,14 @@ type Runner = {
   executeWithFsMap(o: { fsMap: Record<string, string>; mainComponentPath: string }): Promise<void>
   renderUntilSettled(): Promise<void>
   getCircuitJson(): Promise<unknown[]>
+  on(event: string, cb: (data: unknown) => void): void
 }
 const EVAL = '@tscircuit/eval'
 const { CircuitRunner } = (await import(EVAL)) as { CircuitRunner: new () => Runner }
 
-async function buildInNode(code: string) {
+async function buildInNode(code: string, log?: BuildLog) {
   const runner = new CircuitRunner()
+  if (log) for (const name of CIRCUIT_EVENTS) runner.on(name, (data) => log.event(name, data))
   await runner.executeWithFsMap({ fsMap: { 'index.tsx': code }, mainComponentPath: 'index.tsx' })
   await runner.renderUntilSettled()
   return { circuitJson: await runner.getCircuitJson() }
@@ -54,7 +60,16 @@ const rebuild = args.includes('--rebuild')
 const only = args.filter((a, i) => !a.startsWith('--') && (flag < 0 || i !== flag + 1))
 const look = { cutToDrawing: true, printDrawing: true }
 
-type SavedHeroRun = { designer: DesignerName; model: string; savedAt: string; photoBytes: number; steps: { label: string; at: number }[]; spec: IntentSpec; agentMs: number }
+type SavedHeroRun = {
+  designer: DesignerName
+  model: string
+  savedAt: string
+  photoBytes: number
+  steps: { label: string; at: number }[]
+  spec: IntentSpec
+  agentMs: number
+  events?: TimedEvent[]
+}
 
 for (const file of readdirSync(DIR).filter((f) => PHOTO.test(f))) {
   const id = file.replace(/\.[^.]+$/, '').toLowerCase()
@@ -68,17 +83,20 @@ for (const file of readdirSync(DIR).filter((f) => PHOTO.test(f))) {
   let steps: { label: string; at: number }[] = []
   let spec: IntentSpec | undefined
   let agentMs = 0
+  let events: TimedEvent[] = []
   let source = { designer: designer as string, model: MODEL, savedAt: new Date().toISOString() }
   if (rebuild) {
     if (!existsSync(runFile)) throw new Error(`${id}: no saved run to rebuild`)
     const prev = JSON.parse(readFileSync(runFile, 'utf8')) as SavedHeroRun
     if (prev.photoBytes !== bytes.length) throw new Error(`${id}: the photo changed since the run was saved; run without --rebuild`)
     ;({ steps, spec, agentMs } = prev)
+    events = prev.events ?? []
     source = { designer: prev.designer, model: prev.model, savedAt: prev.savedAt }
   } else {
     const t0 = performance.now()
     for await (const e of pickDesigner(designer).run({ image }) as AsyncIterable<DesignEvent>) {
       const at = Math.round(performance.now() - t0)
+      if (e.type !== 'error') events.push({ at, e })
       if (e.type === 'step') steps.push({ label: e.label, at })
       if (e.type === 'done') {
         spec = e.spec
@@ -93,7 +111,19 @@ for (const file of readdirSync(DIR).filter((f) => PHOTO.test(f))) {
 
   const { drawing, decodeMs, traceMs } = await traceFile(path.join(DIR, file), spec)
   const b0 = performance.now()
-  const built = await buildWithRetry(IntentSpec.parse(spec), buildInNode, 3, { imageAspect: width / height, drawing, ...look })
+  const log = new BuildLog(() => performance.now())
+  const built = await buildWithRetry(
+    IntentSpec.parse(spec),
+    async (code) => {
+      log.startTry(code)
+      const r = await buildInNode(code, log)
+      log.endTry(r.circuitJson.filter((e: any) => typeof e?.type === 'string' && e.type.endsWith('_error')).length)
+      return r
+    },
+    3,
+    { imageAspect: width / height, drawing, ...look },
+  )
+  log.finish(built.circuitJson.length > 0 ? built.stats : undefined)
   const buildMs = Math.round(performance.now() - b0)
   const run = {
     version: 1,
@@ -106,6 +136,7 @@ for (const file of readdirSync(DIR).filter((f) => PHOTO.test(f))) {
     steps,
     spec,
     agentMs,
+    ...(events.length ? { events: compactEvents(events) } : {}),
     board: {
       code: built.code,
       circuitJson: built.circuitJson,
@@ -115,6 +146,7 @@ for (const file of readdirSync(DIR).filter((f) => PHOTO.test(f))) {
       scale: built.scale,
       ms: buildMs,
       cut: built.cut,
+      log: log.entries,
       look,
     },
     drawing,
@@ -124,4 +156,8 @@ for (const file of readdirSync(DIR).filter((f) => PHOTO.test(f))) {
   console.log(
     `${id}: ${spec.lights.length} lights, ${spec.groups.length} groups, ${run.board.errors.length} errors, ${cut}, agent ${(agentMs / 1000).toFixed(1)} s, trace ${((decodeMs + traceMs) / 1000).toFixed(2)} s, build ${(buildMs / 1000).toFixed(1)} s`,
   )
+  const kinds = (run.events ?? []).reduce<Record<string, number>>((n, { e }) => ({ ...n, [e.type]: (n[e.type] ?? 0) + 1 }), {})
+  const first = (t: string) => run.events?.find(({ e }) => e.type === t)?.at
+  console.log(`  events ${JSON.stringify(kinds)}, first thought ${first('thought')} ms, first draft ${first('draft')} ms`)
+  console.log(`  build log: ${log.entries.map((e) => `${e.label}${e.detail ? ` (${e.detail})` : ''} @${e.at}`).join(' · ')}`)
 }

@@ -5,7 +5,7 @@ import type { Group, IntentSpec, Landmark, LedColor, Light } from './schema.js'
 export type Summary = {
   /** One or two sentences. A single group reads in full; 2+ groups get a count line ("3 lights: 2 always on, 1 while you press the mouth."). */
   headline: string
-  /** Details under the headline: one sentence per group when there are 2 or more groups, then "Coin cell and on/off switch on the back." */
+  /** Details under the headline: one sentence per group when there are 2 or more groups, then the back line (coin cell and on/off switch). */
   lines: string[]
   /** spec.notes, as written. */
   notes: string[]
@@ -14,6 +14,10 @@ export type Summary = {
 }
 
 export const BACK_LINE = 'Coin cell and on/off switch on the back.'
+/** When the drawing has a battery (spec.power_at), the coin cell goes behind it. */
+export const BACK_LINE_DRAWN = 'Coin cell on the back, behind the battery you drew, with an on/off switch.'
+
+const backLine = (spec: IntentSpec) => (spec.power_at ? BACK_LINE_DRAWN : BACK_LINE)
 
 export function summarize(spec: IntentSpec): Summary {
   const labels = new Map(spec.landmarks.map((l: Landmark) => [l.id, clean(l.label)]))
@@ -23,19 +27,20 @@ export function summarize(spec: IntentSpec): Summary {
 
   const sentences = groups.map(({ group, lights }) => groupSentence(group, lights, labels))
 
+  const back = backLine(spec)
   let headline: string
   let lines: string[]
   if (groups.length === 0) {
     headline = 'No lights yet.'
-    lines = [BACK_LINE]
+    lines = [back]
   } else if (groups.length === 1) {
     headline = sentences[0]
-    lines = [BACK_LINE]
+    lines = [back]
   } else {
     const total = groups.reduce((n, g) => n + g.lights.length, 0)
     const clauses = groups.map(({ group, lights }) => `${lights.length} ${triggerClause(group, labels)}`)
     headline = `${total} lights: ${joinList(clauses, false)}.`
-    lines = [...sentences, BACK_LINE]
+    lines = [...sentences, back]
   }
 
   return {
