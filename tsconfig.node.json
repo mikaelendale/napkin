@@ -28,6 +28,7 @@
     "vite.config.ts",
     "dev",
     "api",
+    "server",
     "designers",
     "core",
     "tests"

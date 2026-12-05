@@ -8,6 +8,7 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
+    "start": "node --import tsx server/index.ts",
     "typecheck": "tsc -b",
     "smoke:mastra": "tsx --env-file=.env.local scripts/smoke-mastra.ts",
     "smoke:direct": "tsx --env-file=.env.local scripts/smoke-direct.ts",

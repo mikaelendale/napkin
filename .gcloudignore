@@ -1,0 +1,18 @@
+# What `gcloud run deploy --source .` uploads to Cloud Build (same list as .dockerignore).
+.env
+.env.*
+*.local
+node_modules
+dist
+.git
+.claude
+.vercel
+docs
+samples/real
+samples/results
+samples/trace
+samples/scorecard
+samples/export
+samples/voice
+**/__pycache__
+.gcloudignore

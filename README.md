@@ -49,12 +49,24 @@ The landing page is at `/` and the app at `/app`.
 | `pnpm e2e [images]` | photo → agent → check → build in Node |
 | `pnpm scorecard` | scores the 10 test doodles (calls Gemini) |
 | `DESIGNER=fake pnpm dev` | runs the app with no API key |
+| `pnpm build && pnpm start` | the production server: the built app and the API on `$PORT` (8080) |
 
 `/?dev=look&stage=draw|understand|board` shows the design system on a saved run. See `docs/DESIGN.md`.
 
+### Deploy (Cloud Run)
+
+The `Dockerfile` builds the app and runs `server/index.ts`. Keep the Gemini key in Secret Manager:
+
+```sh
+gcloud run deploy napkin --source . --region asia-southeast1 --allow-unauthenticated \
+  --memory 2Gi --cpu 2 --timeout 300 \
+  --set-env-vars DESIGNER=mastra,GEMINI_MODEL=gemini-4-neon \
+  --set-secrets GEMINI_API_KEY=gemini-api-key:latest,GOOGLE_GENERATIVE_AI_API_KEY=gemini-api-key:latest
+```
+
 ## Stack
 
-Vite, React 19, TypeScript and Tailwind. Mastra and Gemini for the agent; tscircuit for the board, its routing and the 3D, PCB and schematic views. The agent runs in a serverless function (`api/design.ts`) and streams its steps to the page.
+Vite, React 19, TypeScript and Tailwind. Mastra and Gemini for the agent; tscircuit for the board, its routing and the 3D, PCB and schematic views. The agent runs on the server (`api/design.ts`) and streams its steps to the page.
 
 ## License
 

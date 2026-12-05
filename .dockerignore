@@ -1,0 +1,17 @@
+# Never in the image: secrets, local builds, git, and drawings kept on this machine only.
+.env
+.env.*
+*.local
+node_modules
+dist
+.git
+.claude
+.vercel
+docs
+samples/real
+samples/results
+samples/trace
+samples/scorecard
+samples/export
+samples/voice
+**/__pycache__
