@@ -19,7 +19,7 @@ import { traceFile } from '../../scripts/read-image.js'
 import { compactEvents, type TimedEvent } from '../../src/lib/live-events.js'
 
 const DIR = import.meta.dirname
-const PHOTO = /^(cat|robot|heart)\.(png|jpe?g|webp)$/i
+const PHOTO = /^(cat|robot|heart|rocket|focus|remote)\.(png|jpe?g|webp)$/i
 
 type Runner = {
   executeWithFsMap(o: { fsMap: Record<string, string>; mainComponentPath: string }): Promise<void>
@@ -94,19 +94,28 @@ for (const file of readdirSync(DIR).filter((f) => PHOTO.test(f))) {
     source = { designer: prev.designer, model: prev.model, savedAt: prev.savedAt }
   } else {
     const t0 = performance.now()
-    for await (const e of pickDesigner(designer).run({ image }) as AsyncIterable<DesignEvent>) {
-      const at = Math.round(performance.now() - t0)
-      if (e.type !== 'error') events.push({ at, e })
-      if (e.type === 'step') steps.push({ label: e.label, at })
-      if (e.type === 'done') {
-        spec = e.spec
-        agentMs = at
+    // Like the app: a plan that fails the check goes back to the agent once with the problems to fix.
+    let input: { image: string; current?: IntentSpec; text?: string } = { image }
+    for (let attempt = 0; attempt < 2; attempt++) {
+      for await (const e of pickDesigner(designer).run(input) as AsyncIterable<DesignEvent>) {
+        const at = Math.round(performance.now() - t0)
+        if (e.type !== 'error') events.push({ at, e })
+        if (e.type === 'step') steps.push({ label: e.label, at })
+        if (e.type === 'done') {
+          spec = e.spec
+          agentMs = at
+        }
+        if (e.type === 'error') throw new Error(`${id}: ${e.message}`)
       }
-      if (e.type === 'error') throw new Error(`${id}: ${e.message}`)
+      if (!spec) break
+      const first = checkDesign(spec, { imageAspect: width / height })
+      if (first.ok) break
+      console.log(`${id}: the plan broke the rules, fixing it: ${first.errors.join(' ')}`)
+      input = { image, current: spec, text: `Fix these problems and keep everything else as it is: ${first.errors.join(' ')}` }
     }
   }
   if (!spec) throw new Error(`${id}: no design`)
-  const check = checkDesign(spec)
+  const check = checkDesign(spec, { imageAspect: width / height })
   if (!check.ok) throw new Error(`${id}: ${check.errors.join(' ')}`)
 
   const { drawing, decodeMs, traceMs } = await traceFile(path.join(DIR, file), spec)
