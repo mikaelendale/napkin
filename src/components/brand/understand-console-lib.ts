@@ -23,11 +23,15 @@ export function logRows(steps: Step[], tools: ToolEntry[]): Row[] {
   const echoes = (s: Step) =>
     tools.some(
       (t) =>
-        Math.abs(t.at - s.at) < 1500 &&
+        // Near the row's start or its end: a round's label lands when its render (and the critic) finishes.
+        (Math.abs(t.at - s.at) < 1500 || (t.ms !== undefined && Math.abs(t.at + t.ms - s.at) < 1500)) &&
         (t.summary === s.label ||
           s.label.toLowerCase().includes(t.name.toLowerCase()) ||
           // "Checking the revised design" beside the check that does it
-          (kindOf(t.name) === 'check' && /^checking\b/i.test(s.label))),
+          (kindOf(t.name) === 'check' && /^checking\b/i.test(s.label)) ||
+          // "Round 2: Board 46 x 50 mm…" and "Accepted round 2" beside the render and accept rows that say the same
+          (t.name === 'render_board' && /^round \d+:/i.test(s.label)) ||
+          (t.name === 'accept_design' && /^accepted round \d+/i.test(s.label))),
     )
   const rows: Row[] = [
     ...tools.map((t) => ({ key: `t${t.id}`, kind: kindOf(t.name), label: t.summary, at: t.at, ms: t.ms, running: t.running, ok: t.ok, detail: t.detail })),

@@ -52,7 +52,8 @@ export function applyDesignEvent<S extends LiveSlice>(s: S, e: DesignEvent, at: 
               name: e.name,
               summary: e.summary,
               at: prev?.at ?? at,
-              ms: Math.max(0, at - (prev?.at ?? at)),
+              // A row that arrives already finished (the critic's verdict, a review) has no duration to show.
+              ...(prev ? { ms: Math.max(0, at - prev.at) } : {}),
               running: false,
               ...(e.ok === undefined ? {} : { ok: e.ok }),
               ...(e.detail?.length ? { detail: e.detail } : {}),

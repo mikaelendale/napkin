@@ -49,7 +49,7 @@ export function DesignRounds({ rounds, drawing }: Props) {
                 alt={`Board draft, round ${r.round}`}
                 className={cn('aspect-square w-full rounded-[8px] object-cover', isNewest ? 'ring-1 ring-blue' : 'ring-1 ring-white/10')}
               />
-              <div className="flex items-baseline justify-between gap-2 font-mono text-[11px] tabular-nums">
+              <div className="flex items-baseline justify-between gap-1.5 font-mono text-[10px] whitespace-nowrap tabular-nums sm:text-[11px]">
                 <span className="text-screen-dim">Round {r.round}</span>
                 {score !== undefined && <span className={score >= 7 ? 'text-screen-fg' : 'text-screen-dim'}>{score}/10</span>}
               </div>
@@ -62,7 +62,7 @@ export function DesignRounds({ rounds, drawing }: Props) {
             <div className="grid aspect-square w-full place-items-center rounded-[8px] border border-dashed border-white/20 text-screen-dim">
               <DotLoader className="scale-150" />
             </div>
-            <span className="font-mono text-[11px] text-screen-dim">Drawing round {drawing}</span>
+            <span className="font-mono text-[10px] whitespace-nowrap text-screen-dim sm:text-[11px]">Drawing round {drawing}</span>
           </li>
         )}
       </ol>
