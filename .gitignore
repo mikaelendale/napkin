@@ -28,3 +28,7 @@ dist-ssr
 .env.*
 !.env.example
 .vercel
+
+# python caches (sample generators)
+__pycache__/
+*.pyc
