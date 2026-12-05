@@ -1,0 +1,16 @@
+{
+  "theme": "cat badge",
+  "shape": { "kind": "circle", "box_2d": [80, 120, 900, 880] },
+  "landmarks": [
+    { "id": "left_eye", "label": "left eye", "box_2d": [300, 280, 400, 400] },
+    { "id": "right_eye", "label": "right eye", "box_2d": [300, 600, 400, 720] },
+    { "id": "nose", "label": "nose", "box_2d": [470, 470, 540, 540] }
+  ],
+  "groups": [{ "id": "eyes", "trigger": "press", "control_at": "nose" }],
+  "lights": [
+    { "at": "left_eye", "color": "red", "group": "eyes" },
+    { "at": "right_eye", "color": "red", "group": "eyes" }
+  ],
+  "notes": ["Pink needs more voltage than a coin cell gives, so the eyes are red. Pick USB-C power for pink."],
+  "unsupported": []
+}
