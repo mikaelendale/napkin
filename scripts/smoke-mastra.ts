@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs'
 import { Agent } from '@mastra/core/agent'
 import { createTool } from '@mastra/core/tools'
-import { z } from 'zod'
+import { z } from 'zod/v4'
 
 const imagePath = process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2] : 'samples/test-cat.png'
 const useDataUrl = process.argv.includes('--data-url')

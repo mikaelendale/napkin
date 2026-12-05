@@ -1,24 +1,39 @@
 // Fixed circuit: battery -> master switch -> rail. Per group: rail -> (button | slide switch | nothing) -> group line.
 // Each LED has its own resistor off its group's line. See docs/PLAN.md "Hardware vocabulary".
+// Every footprint and part number here was built with 0 errors by scripts/probe-parts.ts (see docs/parts.md).
 import { LIMITS, type LedColor } from './schema.js'
 
-/**
- * Typical forward voltage at ~2 mA. Replace with the datasheet value of the LED you pick.
- * Green must be a ~570 nm (GaP / AlInGaP) part. A "true green" 525 nm InGaN LED needs ~3 V and won't run off a coin cell.
- */
-export const LED_VF: Record<LedColor, number> = {
-  red: 1.9,
-  orange: 2.0,
-  yellow: 2.0,
-  green: 2.1,
+/** Parts as tscircuit props. Always pass `footprint`: bare elements get none. */
+export const PARTS = {
+  battery: { footprint: 'kicad:Battery/BatteryHolder_Keystone_3002_1x2032', pins: { pos: 'pin1', neg: 'pin2' } }, // back
+  slideSwitch: { spdt: true, footprint: 'kicad:Button_Switch_SMD/SW_SPDT_PCM12', pins: { common: 'pin2', on: 'pin1' } }, // master (back) and toggle groups (front)
+  pushbutton: { footprint: 'kicad:Button_Switch_SMD/SW_Push_1P1T_XKB_TS-1187A', pins: { a: 'pin1', b: 'pin2' } }, // front
+  led: { footprint: '0603', pins: { anode: 'anode', cathode: 'cathode' } }, // front
+  resistor: { footprint: '0603', pins: { a: 'pin1', b: 'pin2' } }, // back
+} as const
+
+/** JLCPCB part per colour. Pass as supplierPartNumbers={{ jlcpcb: [part] }} or tscircuit picks one with reversed pins. */
+export const LED_PART: Record<LedColor, string> = {
+  red: 'C2286',
+  orange: 'C434425',
+  yellow: 'C2986063',
+  green: 'C2986030', // yellow-green 575 nm. True green needs 2.6 to 3.3 V: USB-C stretch only.
 }
 
-const E12 = [1.0, 1.2, 1.5, 1.8, 2.2, 2.7, 3.3, 3.9, 4.7, 5.6, 6.8, 8.2]
+/** Typical forward voltage from the datasheets above. */
+export const LED_VF: Record<LedColor, number> = {
+  red: 2.0,
+  orange: 2.0,
+  yellow: 2.0,
+  green: 2.0,
+}
 
-/** (supply - Vf) / target current, rounded UP to the next E12 value, in ohms. */
+const E24 = [1.0, 1.1, 1.2, 1.3, 1.5, 1.6, 1.8, 2.0, 2.2, 2.4, 2.7, 3.0, 3.3, 3.6, 3.9, 4.3, 4.7, 5.1, 5.6, 6.2, 6.8, 7.5, 8.2, 9.1]
+
+/** (supply - Vf) / target current, rounded UP to the next E24 value, in ohms. 2 mA at 2.0 V gives 510. */
 export function resistorFor(color: LedColor, ma: number = LIMITS.ledTargetMa): number {
   const ideal = (LIMITS.supplyVolts - LED_VF[color]) / (ma / 1000)
   const decade = 10 ** Math.floor(Math.log10(ideal))
-  const step = E12.find((v) => v * decade >= ideal - 1e-9) ?? 10
+  const step = E24.find((v) => v * decade >= ideal - 1e-9) ?? 10
   return Math.round(step * decade)
 }

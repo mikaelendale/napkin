@@ -1,6 +1,6 @@
 // IntentSpec: the only thing the agent produces and the only thing the rest of the app reads.
 // Sent to Gemini as JSON Schema (z.toJSONSchema). See docs/PLAN.md, "IntentSpec and the template compiler".
-import { z } from 'zod'
+import { z } from 'zod/v4'
 
 export const COLORS = ['red', 'orange', 'yellow', 'green'] as const
 export const TRIGGERS = ['always', 'press', 'toggle'] as const

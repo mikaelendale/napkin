@@ -3,7 +3,7 @@
 // Run: GOOGLE_GENERATIVE_AI_API_KEY=... pnpm exec tsx scripts/smoke-direct.ts [image]
 import { readFileSync } from 'node:fs'
 import { GoogleGenAI } from '@google/genai'
-import { z } from 'zod'
+import { z } from 'zod/v4'
 
 const imagePath = process.argv[2] ?? 'samples/test-cat.png'
 
