@@ -7,6 +7,8 @@ export const SKILLS = {
     body: `# Reading a doodle
 - Find the outline of the drawn thing first. It sets shape.box_2d and whether a circle or a rounded rectangle fits better.
 - Read every handwritten word, even messy ones. A word written on or next to a feature applies to that feature.
+- Writing inside the drawing that isn't an instruction (initials like "M + L", a name, a date) is decoration: never a light or a control spot.
+- A note that names no feature ("flip to light" under a heart) means the whole shape lights: a symmetric pair of lights inside the outline (the two lobes of a heart), and the control on a free spot inside the shape away from the lights (the bottom tip of a heart).
 - Arrows, circles and lines are pointers: the words at the tail apply to whatever the head points at.
 - Light words: "glow", "light", "light up", "shine", "lit", "bright" → a light on that feature.
 - Press words: "press", "push", "tap", "button", "when I press", "boop" → trigger press.
@@ -26,6 +28,7 @@ export const SKILLS = {
 - A change that needs a new place (a light on the tail): add a landmark. With a photo, box the feature you see. Without one, place a sensible box inside the shape and say so in a note.
 - Colour, light-count and behaviour limits still apply: swap, cap or refuse with a note or an unsupported entry, exactly as for a new design.
 - Remove notes that no longer apply (a pink-to-red note after the eyes became green) and keep the rest.
+- If a light becomes green, add the note "Green on a coin cell is a yellow-green LED. Pick USB-C power for true green." once; if no light is green any more, remove it.
 - Then call check_design.`,
   },
   'design-review': {

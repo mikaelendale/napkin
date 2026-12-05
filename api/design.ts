@@ -2,6 +2,7 @@
 // DESIGNER env picks fake | mastra | direct (designers/index.ts).
 import type { DesignEvent, DesignInput } from '../core/designer.js'
 import { pickDesigner } from '../designers/index.js'
+import { toDesignError } from '../designers/shared.js'
 
 export const maxDuration = 60
 
@@ -20,7 +21,10 @@ export async function POST(request: Request): Promise<Response> {
       try {
         for await (const event of designer.run(input)) send(event)
       } catch (err) {
-        send({ type: 'error', message: err instanceof Error ? err.message : String(err) })
+        // One plain sentence for the UI; the raw error stays in the server log.
+        const e = toDesignError(err)
+        if (e.kind !== 'input') console.error('[api/design]', e.kind, e.cause ?? err)
+        send({ type: 'error', message: e.message })
       }
       controller.close()
     },

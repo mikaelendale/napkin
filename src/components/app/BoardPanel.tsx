@@ -1,12 +1,12 @@
 // Board state, right card: the board in 3D / PCB / Schematic, with the facts as chips.
-import { RotateCcw, TriangleAlert } from 'lucide-react'
+import { TriangleAlert } from 'lucide-react'
 import type { IntentSpec } from '../../../core/schema.js'
 import { BoardView } from '@/board/BoardView'
 import type { CircuitJson } from '@/board/build'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
 import { useElementSize } from '@/hooks/use-element-size'
 import type { NapkinState } from '@/hooks/use-napkin'
+import { ErrorNote } from './ErrorNote'
 import { LedDot } from './LedDot'
 
 type Props = { state: NapkinState; onRebuild: () => void }
@@ -30,15 +30,7 @@ export function BoardPanel({ state, onRebuild }: Props) {
       </div>
 
       {buildError ? (
-        <div className="flex items-center justify-between gap-3 rounded-lg border p-3">
-          <p className="text-sm">
-            <span className="font-medium">The build failed.</span>{' '}
-            <span className="text-muted-foreground break-words">{buildError}</span>
-          </p>
-          <Button variant="outline" size="sm" onClick={onRebuild}>
-            <RotateCcw /> Try again
-          </Button>
-        </div>
+        <ErrorNote error={buildError} onAction={onRebuild} className="p-3" />
       ) : (
         <Chips spec={spec} state={state} />
       )}

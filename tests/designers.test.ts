@@ -6,8 +6,21 @@ import type { DesignEvent } from '../core/designer.js'
 import { IntentSpec } from '../core/schema.js'
 import { buildContents, directDesigner, responseSchema, retryContents } from '../designers/direct.js'
 import { designerName, pickDesigner } from '../designers/index.js'
-import { buildMessages, labelsForChunk, mastraDesigner, newTraceState } from '../designers/mastra.js'
-import { checkLabel, draftLabel, parsePhoto, startLabel, userText, validateInput } from '../designers/shared.js'
+import { checkDesign } from '../core/check.js'
+import { buildMessages, designWith, labelsForChunk, mastraDesigner, newTraceState, type Chunk, type Msg, type StreamFn } from '../designers/mastra.js'
+import {
+  DesignError,
+  MESSAGES,
+  checkLabel,
+  classifyError,
+  draftLabel,
+  parsePhoto,
+  resilient,
+  startLabel,
+  toDesignError,
+  userText,
+  validateInput,
+} from '../designers/shared.js'
 
 const cat = IntentSpec.parse(JSON.parse(readFileSync(new URL('../fixtures/cat.json', import.meta.url), 'utf8')))
 const PNG = 'data:image/png;base64,iVBORw0KGgo='
@@ -113,6 +126,213 @@ test('DESIGNER env picks the designer, default fake', () => {
   if (before === undefined) delete process.env.DESIGNER
   else process.env.DESIGNER = before
 })
+
+// ---------- the design-review retry (fake streams, no network) ----------
+
+/** A StreamFn that plays back one scripted turn per call and records the messages it was given. */
+function scripted(turns: { chunks: Chunk[]; object?: unknown }[]) {
+  const calls: Msg[][] = []
+  const stream: StreamFn = async (messages) => {
+    const t = turns[calls.length]
+    calls.push(messages)
+    if (!t) throw new Error('no more turns')
+    return {
+      fullStream: (async function* () {
+        for (const c of t.chunks) yield c
+      })(),
+      object: Promise.resolve(t.object),
+    }
+  }
+  return { stream, calls }
+}
+const skill = (id: string, name: string): Chunk[] => [
+  { type: 'tool-call', payload: { toolCallId: id, toolName: 'skill', args: { name } } },
+  { type: 'tool-result', payload: { toolCallId: id, toolName: 'skill', args: { name }, result: '# …' } },
+]
+const check = (id: string, draft: unknown, result: unknown): Chunk[] => [
+  { type: 'tool-call', payload: { toolCallId: id, toolName: 'check_design', args: draft } },
+  { type: 'tool-result', payload: { toolCallId: id, toolName: 'check_design', args: draft, result } },
+]
+async function collect(it: AsyncIterable<DesignEvent>) {
+  const events: DesignEvent[] = []
+  for await (const e of it) events.push(e)
+  return events
+}
+const labels = (events: DesignEvent[]) => events.flatMap((e) => (e.type === 'step' ? [e.label] : []))
+const never = new AbortController().signal
+
+// Two lights on one landmark: schema-valid, but checkDesign fails it.
+const doubled = { ...cat, lights: [cat.lights[0], { ...cat.lights[0] }] }
+
+test('mastra: an approved draft ends the run with no retry', async () => {
+  const { stream, calls } = scripted([{ chunks: [...skill('a', 'reading-doodles'), ...check('b', cat, { ok: true, errors: [], warnings: [] })] }])
+  const events = await collect(designWith({ image: PNG }, stream, never))
+  assert.equal(calls.length, 1)
+  assert.deepEqual(labels(events), ['Reading the doodle', 'Loaded reading-doodles', 'Found 3 landmarks: left eye, right eye, nose', 'check_design: ok', 'Design ready: 2 lights, 1 group'])
+  assert.deepEqual((events.at(-1) as { spec: unknown }).spec, cat)
+})
+
+test('mastra: a failing answer gets ONE design-review turn with the exact errors', async () => {
+  const { stream, calls } = scripted([
+    { chunks: [...skill('a', 'reading-doodles')], object: doubled }, // answered without check_design approval
+    { chunks: [...skill('c', 'design-review'), ...check('d', cat, { ok: true, errors: [], warnings: [] })] },
+  ])
+  const events = await collect(designWith({ image: PNG }, stream, never))
+  assert.equal(calls.length, 2)
+  const retry = calls[1]
+  assert.equal(retry.at(-2)?.role, 'assistant')
+  assert.equal(retry.at(-2)?.content, JSON.stringify(doubled))
+  assert.match(String(retry.at(-1)?.content), /2 lights sit on landmark "left_eye"/)
+  assert.match(String(retry.at(-1)?.content), /Load the design-review skill/)
+  assert.deepEqual(labels(events), [
+    'Reading the doodle',
+    'Loaded reading-doodles',
+    checkLabel(checkDesign(doubled)),
+    'Fixing with design-review',
+    'Loaded design-review',
+    'Checking the revised design',
+    'check_design: ok',
+    'Fixed: 1 error',
+    'Design ready: 2 lights, 1 group',
+  ])
+  assert.deepEqual((events.at(-1) as { spec: unknown }).spec, cat)
+})
+
+test('mastra: still failing after the retry is said plainly, and a schema-valid spec is still returned', async () => {
+  const { stream } = scripted([{ chunks: [], object: doubled }, { chunks: [], object: doubled }])
+  const events = await collect(designWith({ image: PNG }, stream, never))
+  assert.match(labels(events).at(-2) ?? '', /^Still check_design: 1 error/)
+  assert.equal(events.at(-1)?.type, 'done')
+})
+
+test('mastra: an answer that is not an IntentSpec ends in a plain format error', async () => {
+  const { stream } = scripted([{ chunks: [], object: { theme: 'x' } }, { chunks: [], object: { theme: 'x' } }])
+  await assert.rejects(collect(designWith({ image: PNG }, stream, never)), (e: unknown) => e instanceof DesignError && e.message === MESSAGES.format)
+})
+
+// ---------- retries, backup key, deadline, plain errors ----------
+
+function withEnv(vars: Record<string, string | undefined>, fn: () => Promise<void>) {
+  const before = Object.fromEntries(Object.keys(vars).map((k) => [k, process.env[k]]))
+  const apply = (entries: [string, string | undefined][]) => {
+    for (const [k, v] of entries) {
+      if (v === undefined) delete process.env[k]
+      else process.env[k] = v
+    }
+  }
+  apply(Object.entries(vars))
+  return fn().finally(() => apply(Object.entries(before)))
+}
+const done: DesignEvent = { type: 'done', spec: cat, ms: 1 }
+
+test('classifyError reads AI SDK, genai and message-only errors', () => {
+  assert.equal(classifyError({ statusCode: 429 }), 'busy')
+  assert.equal(classifyError({ status: 503 }), 'busy')
+  assert.equal(classifyError(new Error('got status: RESOURCE_EXHAUSTED')), 'busy')
+  assert.equal(classifyError({ lastError: { statusCode: 500 } }), 'busy')
+  assert.equal(classifyError({ statusCode: 401 }), 'auth')
+  assert.equal(classifyError(Object.assign(new Error('x'), { name: 'AbortError' })), 'timeout')
+  assert.equal(classifyError(new Error('weird')), 'other')
+  assert.equal(toDesignError(new Error('weird')).message, MESSAGES.other)
+  assert.equal(toDesignError(new DesignError('Say what to change.', 'input')).message, 'Say what to change.')
+})
+
+test('resilient: a 429 retries once with the backup key, then succeeds', () =>
+  withEnv({ GEMINI_API_KEY: 'main', GOOGLE_GENERATIVE_AI_API_KEY: 'main', GEMINI_API_KEY_BACKUP: 'backup' }, async () => {
+    const keys: string[] = []
+    const events = await collect(
+      resilient(async function* ({ apiKey }) {
+        keys.push(apiKey)
+        if (keys.length === 1) throw { statusCode: 429, message: 'Too Many Requests' }
+        yield done
+      }, 5_000, 0),
+    )
+    assert.deepEqual(keys, ['main', 'backup'])
+    assert.deepEqual(labels(events), ['Gemini is busy, trying the backup key'])
+    assert.equal(events.at(-1)?.type, 'done')
+  }))
+
+test('resilient: busy twice gives the plain busy message; other errors are not retried', () =>
+  withEnv({ GEMINI_API_KEY: 'main', GOOGLE_GENERATIVE_AI_API_KEY: 'main', GEMINI_API_KEY_BACKUP: undefined }, async () => {
+    let n = 0
+    await assert.rejects(
+      collect(
+        // oxlint-disable-next-line require-yield
+        resilient(async function* () {
+          n++
+          throw { status: 503 }
+        }, 5_000, 0),
+      ),
+      (e: unknown) => e instanceof DesignError && e.message === MESSAGES.busy,
+    )
+    assert.equal(n, 2)
+    n = 0
+    await assert.rejects(
+      collect(
+        // oxlint-disable-next-line require-yield
+        resilient(async function* () {
+          n++
+          throw new Error('schema mismatch somewhere deep')
+        }, 5_000, 0),
+      ),
+      (e: unknown) => e instanceof DesignError && e.message === MESSAGES.other,
+    )
+    assert.equal(n, 1)
+  }))
+
+test('resilient: the deadline aborts the run with the plain timeout message', () =>
+  withEnv({ GEMINI_API_KEY: 'main', GOOGLE_GENERATIVE_AI_API_KEY: 'main' }, async () => {
+    let aborted = false
+    await assert.rejects(
+      collect(
+        resilient(async function* ({ signal }) {
+          await new Promise((resolve) => signal.addEventListener('abort', resolve, { once: true }))
+          aborted = signal.aborted
+          yield done
+        }, 50, 0),
+      ),
+      (e: unknown) => e instanceof DesignError && e.message === MESSAGES.timeout,
+    )
+    assert.ok(aborted)
+  }))
+
+// "Gemini" answering 429 to everything (fetch intercepted, so this is the real SDK path for both designers): each
+// designer must make exactly 2 HTTP attempts, main key then backup, and end with the plain busy message.
+// Proves Mastra's and the genai SDK's own retries are off.
+for (const [name, designer] of [
+  ['mastra', mastraDesigner],
+  ['direct', directDesigner],
+] as const) {
+  test(`429 from Gemini: ${name} makes exactly 2 attempts, main key then backup`, async () => {
+    const seen: string[] = []
+    const realFetch = globalThis.fetch
+    globalThis.fetch = (async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
+      const url = input instanceof Request ? input.url : String(input)
+      if (!url.includes('googleapis.com')) return realFetch(input, init)
+      const headers = new Headers(input instanceof Request ? input.headers : init?.headers)
+      seen.push(headers.get('x-goog-api-key') ?? new URL(url).searchParams.get('key') ?? '?')
+      return new Response(
+        JSON.stringify({ error: { code: 429, message: 'Resource has been exhausted (e.g. check quota).', status: 'RESOURCE_EXHAUSTED' } }),
+        { status: 429, headers: { 'content-type': 'application/json' } },
+      )
+    }) as typeof fetch
+    try {
+      await withEnv({ GEMINI_API_KEY: 'main', GOOGLE_GENERATIVE_AI_API_KEY: 'main', GEMINI_API_KEY_BACKUP: 'backup', GEMINI_BACKOFF_MS: '0' }, async () => {
+        const events: DesignEvent[] = []
+        await assert.rejects(
+          (async () => {
+            for await (const e of designer.run({ image: PNG })) events.push(e)
+          })(),
+          (e: unknown) => e instanceof DesignError && e.message === MESSAGES.busy,
+        )
+        assert.ok(labels(events).includes('Gemini is busy, trying the backup key'))
+      })
+      assert.deepEqual(seen, ['main', 'backup'])
+    } finally {
+      globalThis.fetch = realFetch
+    }
+  })
+}
 
 // Live: real Gemini calls. RUN_LIVE=1 pnpm exec tsx --env-file=.env.local --test tests/designers.test.ts
 const live = process.env.RUN_LIVE === '1'

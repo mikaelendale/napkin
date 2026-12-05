@@ -4,7 +4,7 @@
 // Contract with the board viewer: toTscircuit() returns a whole `index.tsx` module,
 // `export default () => (<board ...>...</board>)`, built with @tscircuit/eval as
 // fsMap { "index.tsx": code }, mainComponentPath "index.tsx".
-import { BATTERY_PADS, COURTYARD, HOLES, LED_PART, PARTS, resistorFor } from './hardware.js'
+import { BATTERY_PADS, CAD_MODELS, COURTYARD, HOLES, LED_PART, PARTS, resistorFor } from './hardware.js'
 import { LIMITS, type IntentSpec, type LedColor } from './schema.js'
 
 export type Layer = 'top' | 'bottom'
@@ -477,15 +477,18 @@ export function toNetlist(spec: IntentSpec, opts: CompileOptions = {}): Netlist 
 const sel = (end: string) => (end.startsWith('net.') ? end : `.${end.split('.')[0]} > .${end.split('.')[1]}`)
 const num = (n: number) => String(round2(n))
 
+/** The part's jscad body model (the KiCad 3D models for these footprints don't exist). */
+const cad = (kind: keyof typeof CAD_MODELS) => ` cadModel={{ jscad: ${JSON.stringify(CAD_MODELS[kind].body)} }}`
+
 function partJsx(p: Part): string {
   const at = `name=${JSON.stringify(p.ref)} pcbX={${num(p.x)}} pcbY={${num(p.y)}}${p.rotation ? ` pcbRotation={${p.rotation}}` : ''}${p.layer === 'bottom' ? ' layer="bottom"' : ''}`
   switch (p.kind) {
     case 'battery':
-      return `<battery ${at} footprint=${JSON.stringify(PARTS.battery.footprint)} />`
+      return `<battery ${at} footprint=${JSON.stringify(PARTS.battery.footprint)}${cad('battery')} />`
     case 'slide_switch':
-      return `<switch ${at} spdt footprint=${JSON.stringify(PARTS.slideSwitch.footprint)} />`
+      return `<switch ${at} spdt footprint=${JSON.stringify(PARTS.slideSwitch.footprint)}${cad('slide_switch')} />`
     case 'pushbutton':
-      return `<pushbutton ${at} footprint=${JSON.stringify(PARTS.pushbutton.footprint)} />`
+      return `<pushbutton ${at} footprint=${JSON.stringify(PARTS.pushbutton.footprint)}${cad('pushbutton')} />`
     case 'led':
       return `<led ${at} color=${JSON.stringify(String(p.props.color))} footprint="0603" supplierPartNumbers={{ jlcpcb: [${JSON.stringify(String(p.props.jlcpcb))}] }} />`
     case 'resistor':

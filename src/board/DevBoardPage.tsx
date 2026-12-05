@@ -1,11 +1,23 @@
-// Dev only: /?dev=board builds fixtures/sample-board.tsx in the worker and shows it.
-import { useCallback, useEffect, useState } from 'react'
+// Dev only: /?dev=board[&fixture=cat|robot|heart|flower|pumpkin|sample] compiles a fixture (or the hand-written
+// sample board), builds it in the worker and shows it.
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Button } from '@/components/ui/button'
+import { compile } from '../../core/compile.js'
+import { IntentSpec } from '../../core/schema.js'
+import cat from '../../fixtures/cat.json'
+import flower from '../../fixtures/flower.json'
+import heart from '../../fixtures/heart.json'
+import pumpkin from '../../fixtures/pumpkin.json'
+import robot from '../../fixtures/robot.json'
 import sampleCode from '../../fixtures/sample-board.tsx?raw'
 import { BoardView } from './BoardView'
 import { buildBoard, isSuperseded, type BuildResult } from './build'
 
+const FIXTURES: Record<string, unknown> = { cat, robot, heart, flower, pumpkin }
+
 export default function DevBoardPage() {
+  const fixture = new URLSearchParams(location.search).get('fixture') ?? 'cat'
+  const code = useMemo(() => (fixture === 'sample' ? sampleCode : compile(IntentSpec.parse(FIXTURES[fixture] ?? cat)).code), [fixture])
   const [result, setResult] = useState<BuildResult>()
   const [building, setBuilding] = useState(false)
   const [runs, setRuns] = useState(0)
@@ -13,7 +25,7 @@ export default function DevBoardPage() {
   const build = useCallback(async () => {
     setBuilding(true)
     try {
-      const r = await buildBoard(sampleCode)
+      const r = await buildBoard(code)
       setResult(r)
       setRuns((n) => n + 1)
     } catch (err) {
@@ -21,7 +33,7 @@ export default function DevBoardPage() {
     } finally {
       setBuilding(false)
     }
-  }, [])
+  }, [code])
 
   useEffect(() => {
     void build()
@@ -30,7 +42,7 @@ export default function DevBoardPage() {
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-4 p-6">
       <header className="flex items-center justify-between">
-        <h1 className="text-lg font-medium">Board viewer (dev)</h1>
+        <h1 className="text-lg font-medium">Board viewer (dev): {fixture}</h1>
         <Button variant="outline" size="sm" onClick={build} disabled={building}>
           Build again
         </Button>

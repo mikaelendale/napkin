@@ -61,3 +61,9 @@ JLC stock leaders, if you ever order assembled boards: CR2032 holder CR2032-BS-6
 - A net with only one port gives `pcb_port_not_connected_error`. Every net needs 2+ ports.
 - Expect warnings on every build (missing schematic sheet, missing manufacturer part number, unconnected spare pins). Only `*_error` types matter.
 - Board outline as a 48-point circle via `<board outline={[...]}>` works.
+
+## 3D models
+
+- The KiCad 3D models that tscircuit links for the coin-cell holder, slide switch and 6 mm pushbutton footprints 404, and the STEP fallback needs a CDN. So `core/hardware.ts` holds simple jscad bodies in `CAD_MODELS`, and `core/compile.ts` emits them as `cadModel={{ jscad: … }}`. That replaces the model URLs, so only `model_jscad` is left.
+- Each jscad model gets one colour. The second colour (button cap, switch lever, the coin itself) and the LED glow domes are added by the viewer only, in `src/board/dress.ts`. The circuit JSON from the build stays unchanged.
+- jscad-planner has no `ellipsoid`. Use `scale` on a `sphere` instead.

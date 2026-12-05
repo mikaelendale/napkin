@@ -46,9 +46,9 @@ Hackathon build: JustBuildLah, 5 Dec 2026. The full plan, phases and cut order a
 
 ## Status
 
+- Phase 3 done: design-review retry, `thinkingLevel: 'low'` (`GEMINI_THINKING`), hero doodles 9/9 correct at about 8.5 s, 429/5xx retry with `GEMINI_API_KEY_BACKUP`, 45 s deadline. Confirm step (click a light to recolour or regroup, `src/lib/edit-spec.ts`), hero samples in `samples/hero/` (swap a photo, then run `samples/hero/make-runs.ts`), last good run in IndexedDB with Replay, saved-run fallback for samples, plain errors. 3D: simple models for holder, switches and button (`core/hardware.ts`, `src/board/dress.ts`), framed camera and Show back (`src/board/Board3D.tsx`).
 - Phase 2 done: the page runs Draw → Understand → Board (`src/hooks/use-napkin.ts`, `src/components/app/`), PhotoOverlay boxes and `summarize()`. Cat doodle to board in about 13 s with Mastra. `pnpm e2e [images] [--spec-only]` runs photo → agent → check → build in Node and saves `samples/results/<name>.json`; all 11 sample doodles and 72 stress designs build with 0 errors.
 - Phase 1 done: `checkDesign` (all rules, 29 tests), Mastra and direct designers (cat 11 to 14 s on Mastra, 8 s direct), compiler (cat, robot, heart, flower, pumpkin all build with 0 errors), browser worker build (2.8 s first, 1.1 s after) and BoardView with 3D/PCB/Schematic tabs (`/?dev=board`).
-- Known: the 3D view shows only LEDs because the KiCad 3D models for the battery holder, slide switch and button return 404. The 3D board also sits small in the frame.
 
 - Phase 0: app scaffolded, `/api/design` streams from the fake designer. Not deployed and no remote yet (Vercel team to pick: personal or ravnlabs).
 - Smoke test (5 Dec, synthetic cat doodle): Mastra + base64 image + structuredOutput + a tool works first try, 2 steps, about 7 s. Direct genai is about 4 to 5 s. Boxes landed on the eyes and nose. Start Phase 1 on `DESIGNER=mastra`; the 10:45 time box still applies.

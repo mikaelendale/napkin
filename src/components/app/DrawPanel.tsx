@@ -1,6 +1,6 @@
 // Draw state, left card: drop or upload a photo, or pick a sample.
 import { useState } from 'react'
-import { ImageUp } from 'lucide-react'
+import { History, ImageUp } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { SAMPLES, type Sample } from '@/lib/samples'
 import { cn } from '@/lib/utils'
@@ -10,9 +10,10 @@ type Props = {
   onFile: (file: File) => void
   onSample: (sample: Sample) => void
   loading?: string // sample id being loaded
+  onReplay?: () => void // shown when a last good run is saved
 }
 
-export function DrawPanel({ onUpload, onFile, onSample, loading }: Props) {
+export function DrawPanel({ onUpload, onFile, onSample, loading, onReplay }: Props) {
   const [over, setOver] = useState(false)
 
   return (
@@ -45,7 +46,14 @@ export function DrawPanel({ onUpload, onFile, onSample, loading }: Props) {
       </div>
 
       <div className="space-y-2.5">
-        <p className="text-muted-foreground text-sm">Or try a sample</p>
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-muted-foreground text-sm">Or try a sample</p>
+          {onReplay && (
+            <Button variant="ghost" size="sm" onClick={onReplay} className="text-muted-foreground -my-1">
+              <History /> Replay last good run
+            </Button>
+          )}
+        </div>
         <div className="grid grid-cols-3 gap-3">
           {SAMPLES.map((s) => (
             <button

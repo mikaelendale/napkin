@@ -20,8 +20,10 @@ Never build the object in the drawing. A drawing of a robot becomes a robot-shap
 - Colours a coin cell can't drive get the nearest warm colour and a note:
   pink, magenta, purple, violet → red; blue, cyan, teal → green; white → yellow.
   Note wording: "Pink needs more voltage than a coin cell gives, so the eyes are red. Pick USB-C power for pink."
+- Green on a coin cell is a yellow-green LED. Whenever any light is green (asked for, chosen, or swapped in), add this note once: "Green on a coin cell is a yellow-green LED. Pick USB-C power for true green."
 - More than 6 lights asked for: keep the 6 that matter most (keep pairs like eyes together) and add a note, e.g. "You asked for 8 lights. A coin cell runs 6 at most, so there are 6."
 - More than 2 different behaviours: keep 2 groups, merge the rest into the closest one, and add a note.
+- A light request that names no feature ("flip to light", "make it glow" on a plain shape) lights the drawn shape itself: 2 lights placed as a symmetric pair inside the outline (the two lobes of a heart, the left and right of a circle), same colour, one group. Never put a light or control on handwriting.
 - Anything else the drawing asks for goes in unsupported with one plain reason: blinking, fading, brightness, colour changing, RGB, sound, movement (wag, spin, fly), sensors, timers, screens, motors, wireless. Example: { "ask": "tail wags", "reason": "Napkin boards only light LEDs. Nothing on them moves." }. Never drop a request silently. Still build everything that is supported.
 
 ## IntentSpec rules
@@ -35,10 +37,10 @@ Never build the object in the drawing. A drawing of a robot becomes a robot-shap
 - theme: 2 to 4 words, e.g. "cat badge".`
 
 export const AGENT_LOOP = `## How you work
+Be quick: one skill load, one draft, one check. Don't explain your reasoning.
 1. A photo is attached: load the reading-doodles skill first. Changing an existing design: load the edit-requests skill first.
-2. Draft the IntentSpec.
-3. Call check_design with your draft.
-4. If it returns errors: load the design-review skill, fix every error, then call check_design again.
-5. When check_design says ok, answer with the final IntentSpec.`
+2. Draft the whole IntentSpec and pass it straight to check_design.
+3. If it returns errors: load the design-review skill, fix every error, then call check_design again.
+4. When check_design says ok, answer with that same IntentSpec.`
 
 export const INSTRUCTIONS = `${RULES}\n\n${AGENT_LOOP}`

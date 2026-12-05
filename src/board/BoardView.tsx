@@ -6,10 +6,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { cn } from '@/lib/utils'
 import type { CircuitJson } from './build'
 
-const load3d = () => import('@tscircuit/3d-viewer')
+const load3d = () => import('./Board3D')
 const loadPcb = () => import('@tscircuit/pcb-viewer')
 const loadSchematic = () => import('@tscircuit/schematic-viewer')
-const CadViewer = lazy(() => load3d().then((m) => ({ default: m.CadViewer })))
+const Board3D = lazy(load3d)
 const PcbViewer = lazy(() => loadPcb().then((m) => ({ default: m.PCBViewer })))
 const SchematicViewer = lazy(() => loadSchematic().then((m) => ({ default: m.SchematicViewer })))
 
@@ -60,7 +60,7 @@ export function BoardView({ circuitJson, building = false, height = 480, tab, on
           <ViewerBoundary resetKey={circuitJson}>
             <Suspense fallback={<Skeleton className="size-full rounded-none" />}>
               <TabsContent value="3d" className="size-full">
-                <CadViewer circuitJson={circuitJson!} />
+                <Board3D circuitJson={circuitJson!} />
               </TabsContent>
               <TabsContent value="pcb" className="size-full">
                 <MeasuredHeight>{(h) => <PcbViewer circuitJson={circuitJson!} height={h} renderer="canvas" />}</MeasuredHeight>

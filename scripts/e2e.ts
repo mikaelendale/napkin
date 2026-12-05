@@ -5,6 +5,7 @@
 //   pnpm e2e                                  # every samples/*.png|jpg, designer from DESIGNER (default mastra)
 //   pnpm e2e samples/test-cat.png --designer direct
 //   pnpm e2e --spec-only                      # skip the AI: rebuild from the saved specs in samples/results/
+//   pnpm e2e samples/test-cat.png --repeat 3  # run each doodle 3 times (results in samples/results/repeat/), print timing spread
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { checkDesign, type CheckResult } from '../core/check.js'
@@ -50,7 +51,8 @@ const option = (name: string) => {
 }
 const designerArg = (option('--designer') ?? process.env.DESIGNER ?? 'mastra') as DesignerName
 const specOnly = flag('--spec-only')
-const optionValues = new Set([option('--designer')].filter(Boolean))
+const repeat = Math.max(1, Number(option('--repeat') ?? 1) || 1)
+const optionValues = new Set([option('--designer'), option('--repeat')].filter(Boolean))
 let images = args.filter((a) => !a.startsWith('--') && !optionValues.has(a))
 if (!images.length) {
   images = readdirSync(SAMPLES)
@@ -101,6 +103,7 @@ function imageAspect(file: string): number {
 }
 const nameOf = (file: string) => path.basename(file).replace(/\.[^.]+$/, '')
 const resultPath = (name: string) => path.join(RESULTS, `${name}.json`)
+const REPEATS = path.join(RESULTS, 'repeat')
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 async function runOne(file: string): Promise<E2EResult> {
@@ -182,18 +185,32 @@ console.log(`designer ${designerArg}${specOnly ? ' (saved specs)' : ''}, model $
 console.log(`${pad('doodle', 18)}${pad('lights', 8)}${pad('groups', 8)}${pad('check', 10)}${pad('errors', 8)}${pad('tries', 7)}${pad('agent s', 9)}${pad('build s', 9)}total s`)
 
 let bad = 0
+let runs = 0
+const spread = new Map<string, number[]>() // name -> agent seconds per run
+if (repeat > 1) mkdirSync(REPEATS, { recursive: true })
 for (const file of images) {
-  const r = await runOne(file)
-  writeFileSync(resultPath(r.name), JSON.stringify(r, null, 2) + '\n')
-  const checkCol = r.check ? (r.check.ok ? 'ok' : `${r.check.errors.length} err`) : '-'
-  console.log(
-    `${pad(r.name, 18)}${pad(r.spec?.lights.length ?? '-', 8)}${pad(r.spec?.groups.length ?? '-', 8)}${pad(checkCol, 10)}${pad(r.failure ? 'FAIL' : r.errors.length, 8)}${pad(r.tries, 7)}` +
-      `${pad((r.agentMs / 1000).toFixed(1), 9)}${pad((r.buildMs / 1000).toFixed(1), 9)}${(r.totalMs / 1000).toFixed(1)}`,
-  )
-  if (r.failure) console.log(`  ${r.failure}`)
-  for (const e of r.errors.slice(0, 3)) console.log(`  ${e.type}: ${e.message.slice(0, 160)}`)
-  if (r.check && !r.check.ok) for (const e of r.check.errors.slice(0, 3)) console.log(`  check: ${e.slice(0, 160)}`)
-  if (r.failure || r.errors.length) bad++
+  for (let i = 1; i <= repeat; i++) {
+    const r = await runOne(file)
+    runs++
+    writeFileSync(repeat > 1 ? path.join(REPEATS, `${r.name}-${i}.json`) : resultPath(r.name), JSON.stringify(r, null, 2) + '\n')
+    spread.set(r.name, [...(spread.get(r.name) ?? []), r.agentMs / 1000])
+    const checkCol = r.check ? (r.check.ok ? 'ok' : `${r.check.errors.length} err`) : '-'
+    console.log(
+      `${pad(repeat > 1 ? `${r.name}#${i}` : r.name, 18)}${pad(r.spec?.lights.length ?? '-', 8)}${pad(r.spec?.groups.length ?? '-', 8)}${pad(checkCol, 10)}${pad(r.failure ? 'FAIL' : r.errors.length, 8)}${pad(r.tries, 7)}` +
+        `${pad((r.agentMs / 1000).toFixed(1), 9)}${pad((r.buildMs / 1000).toFixed(1), 9)}${(r.totalMs / 1000).toFixed(1)}`,
+    )
+    if (r.failure) console.log(`  ${r.failure}`)
+    for (const e of r.errors.slice(0, 3)) console.log(`  ${e.type}: ${e.message.slice(0, 160)}`)
+    if (r.check && !r.check.ok) for (const e of r.check.errors.slice(0, 3)) console.log(`  check: ${e.slice(0, 160)}`)
+    if (r.failure || r.errors.length) bad++
+  }
 }
-console.log(`${images.length - bad}/${images.length} became a board with 0 errors. Results in ${path.relative(ROOT, RESULTS)}/`)
+if (repeat > 1) {
+  console.log('\nagent seconds per doodle (min / mean / max):')
+  for (const [name, s] of spread) {
+    const mean = s.reduce((a, b) => a + b, 0) / s.length
+    console.log(`${pad(name, 18)}${Math.min(...s).toFixed(1)} / ${mean.toFixed(1)} / ${Math.max(...s).toFixed(1)}`)
+  }
+}
+console.log(`${runs - bad}/${runs} became a board with 0 errors. Results in ${path.relative(ROOT, repeat > 1 ? REPEATS : RESULTS)}/`)
 process.exit(bad ? 1 : 0)
