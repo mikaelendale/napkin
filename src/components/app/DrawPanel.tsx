@@ -1,6 +1,7 @@
-// Draw state, left card: drop or upload a photo, or pick a sample.
+// Draw state, left card: drop or upload a photo, hold a card up to the camera, or pick a sample.
 import { useState } from 'react'
-import { History, ImageUp } from 'lucide-react'
+import { Camera, History, ImageUp } from 'lucide-react'
+import { Webcam } from '@/components/app/Webcam'
 import { Button } from '@/components/ui/button'
 import { SAMPLES, type Sample } from '@/lib/samples'
 import { cn } from '@/lib/utils'
@@ -15,6 +16,16 @@ type Props = {
 
 export function DrawPanel({ onUpload, onFile, onSample, loading, onReplay }: Props) {
   const [over, setOver] = useState(false)
+  const [camera, setCamera] = useState(false)
+
+  async function onCapture(dataUrl: string) {
+    // The camera stays open until the photo is accepted (the Draw step then unmounts and stops it),
+    // so a photo the app rejects can be retaken straight away.
+    const blob = await (await fetch(dataUrl)).blob()
+    onFile(new File([blob], 'camera.jpg', { type: 'image/jpeg' }))
+  }
+
+  if (camera) return <Webcam onCapture={(url) => void onCapture(url)} onCancel={() => setCamera(false)} />
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-5">
@@ -40,9 +51,14 @@ export function DrawPanel({ onUpload, onFile, onSample, loading, onReplay }: Pro
           <p className="text-base font-medium">Drop a photo of your drawing</p>
           <p className="text-muted-foreground text-sm">Hold the card flat, in good light, filling the frame.</p>
         </div>
-        <Button size="lg" onClick={onUpload}>
-          Upload photo
-        </Button>
+        <div className="flex flex-wrap justify-center gap-2">
+          <Button size="lg" onClick={onUpload}>
+            Upload photo
+          </Button>
+          <Button size="lg" variant="outline" onClick={() => setCamera(true)}>
+            <Camera /> Use camera
+          </Button>
+        </div>
       </div>
 
       <div className="space-y-2.5">

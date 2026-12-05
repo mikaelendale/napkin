@@ -9,6 +9,7 @@ Hackathon build: JustBuildLah, 5 Dec 2026. The full plan, phases and cut order a
 - `pnpm build`: type check, then production build. Run it before every deploy.
 - `pnpm smoke:mastra [image]` / `pnpm smoke:direct [image]`: Gemini on a photo, default `samples/test-cat.png`
 - `pnpm e2e [images] [--designer mastra|direct] [--spec-only]`: the whole chain in Node; results in `samples/results/`
+- `pnpm scorecard [--designer mastra|direct] [--only N] [--rescore]`: the 10-doodle scorecard; results in `samples/scorecard/results.json`, page at `/scorecard`
 - `pnpm probe`: build each part alone with tscircuit and print pins and footprints (results in `docs/parts.md`)
 - Deploy: not set up yet. When it is: `vercel --prod`, with the same env vars as `.env.local` set on the Vercel project.
 
@@ -46,6 +47,7 @@ Hackathon build: JustBuildLah, 5 Dec 2026. The full plan, phases and cut order a
 
 ## Status
 
+- Phase 4 done: Change it by typing and by voice (`api/transcribe.ts`, WAV in the browser, `TRANSCRIBE_MODEL`), Download files (`src/lib/export.ts`: Gerbers, drills, BOM, CPL, source, README; vias 0.3/0.6 mm set on `<board>` for JLCPCB), `/scorecard` with `pnpm scorecard` (10 of 10 on script-drawn test doodles; swap in real photos per `samples/scorecard/README.md`), Use camera with an A5 frame and camera picker (`src/components/app/Webcam.tsx`).
 - Phase 3 done: design-review retry, `thinkingLevel: 'low'` (`GEMINI_THINKING`), hero doodles 9/9 correct at about 8.5 s, 429/5xx retry with `GEMINI_API_KEY_BACKUP`, 45 s deadline. Confirm step (click a light to recolour or regroup, `src/lib/edit-spec.ts`), hero samples in `samples/hero/` (swap a photo, then run `samples/hero/make-runs.ts`), last good run in IndexedDB with Replay, saved-run fallback for samples, plain errors. 3D: simple models for holder, switches and button (`core/hardware.ts`, `src/board/dress.ts`), framed camera and Show back (`src/board/Board3D.tsx`).
 - Phase 2 done: the page runs Draw → Understand → Board (`src/hooks/use-napkin.ts`, `src/components/app/`), PhotoOverlay boxes and `summarize()`. Cat doodle to board in about 13 s with Mastra. `pnpm e2e [images] [--spec-only]` runs photo → agent → check → build in Node and saves `samples/results/<name>.json`; all 11 sample doodles and 72 stress designs build with 0 errors.
 - Phase 1 done: `checkDesign` (all rules, 29 tests), Mastra and direct designers (cat 11 to 14 s on Mastra, 8 s direct), compiler (cat, robot, heart, flower, pumpkin all build with 0 errors), browser worker build (2.8 s first, 1.1 s after) and BoardView with 3D/PCB/Schematic tabs (`/?dev=board`).

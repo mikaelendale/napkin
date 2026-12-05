@@ -1,0 +1,76 @@
+{
+  "n": 8,
+  "name": "smiley",
+  "tests": "Arrows as pointers",
+  "card": "eyes glow red; arrow to the cheek: button here",
+  "back": "2 red lights in the eyes, lit while you press a button on the cheek where the arrow points.",
+  "features": [
+    {
+      "id": "left_eye",
+      "label": "left eye",
+      "box": [
+        305,
+        340,
+        435,
+        440
+      ],
+      "count": [
+        1,
+        1
+      ],
+      "color": "red",
+      "trigger": "press",
+      "keywords": [
+        "eye"
+      ]
+    },
+    {
+      "id": "right_eye",
+      "label": "right eye",
+      "box": [
+        305,
+        560,
+        435,
+        660
+      ],
+      "count": [
+        1,
+        1
+      ],
+      "color": "red",
+      "trigger": "press",
+      "keywords": [
+        "eye"
+      ]
+    }
+  ],
+  "total": [
+    2,
+    2
+  ],
+  "controls": [
+    {
+      "trigger": "press",
+      "label": "the cheek the arrow points to",
+      "box": [
+        480,
+        580,
+        640,
+        740
+      ],
+      "keywords": [
+        "cheek",
+        "button",
+        "arrow"
+      ]
+    }
+  ],
+  "noLightIn": [],
+  "unsupported": [],
+  "notesMention": [],
+  "synthetic": {
+    "image": "08-smiley.png",
+    "sha256": "7f82ac537bb41ded55e1e93049f78459eb27e5049af88342e5f35d6402828586"
+  },
+  "placementByEye": null
+}

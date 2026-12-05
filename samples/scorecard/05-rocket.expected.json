@@ -1,0 +1,58 @@
+{
+  "n": 5,
+  "name": "rocket",
+  "tests": "Fire colour, control placed by an arrow",
+  "card": "orange flame when I press the button (arrow to the button)",
+  "back": "An orange light in the flame (1 or 2), lit while you press the button the arrow points to.",
+  "features": [
+    {
+      "id": "flame",
+      "label": "flame",
+      "box": [
+        690,
+        420,
+        850,
+        580
+      ],
+      "count": [
+        1,
+        2
+      ],
+      "color": "orange",
+      "trigger": "press",
+      "keywords": [
+        "flame",
+        "fire",
+        "exhaust",
+        "thrust"
+      ]
+    }
+  ],
+  "total": [
+    1,
+    2
+  ],
+  "controls": [
+    {
+      "trigger": "press",
+      "label": "the button the arrow points to",
+      "box": [
+        513,
+        453,
+        607,
+        560
+      ],
+      "keywords": [
+        "button"
+      ]
+    }
+  ],
+  "noLightIn": [],
+  "unsupported": [],
+  "notesMention": [],
+  "synthetic": {
+    "image": "05-rocket.png",
+    "sha256": "b74fae14d698d871eb0815430ff376258f13fdadf8bac8ba3656c5680c4b7550"
+  },
+  "placementByEye": null
+}

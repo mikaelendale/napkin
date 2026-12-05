@@ -1,0 +1,60 @@
+{
+  "n": 6,
+  "name": "ghost",
+  "tests": "Defaults: no trigger written means always on",
+  "card": "green eyes",
+  "back": "2 green lights, one in each eye. Always on (no trigger written).",
+  "features": [
+    {
+      "id": "left_eye",
+      "label": "left eye",
+      "box": [
+        362,
+        368,
+        498,
+        472
+      ],
+      "count": [
+        1,
+        1
+      ],
+      "color": "green",
+      "trigger": "always",
+      "keywords": [
+        "eye"
+      ]
+    },
+    {
+      "id": "right_eye",
+      "label": "right eye",
+      "box": [
+        362,
+        528,
+        498,
+        632
+      ],
+      "count": [
+        1,
+        1
+      ],
+      "color": "green",
+      "trigger": "always",
+      "keywords": [
+        "eye"
+      ]
+    }
+  ],
+  "total": [
+    2,
+    2
+  ],
+  "controls": [],
+  "noLightIn": [],
+  "unsupported": [],
+  "notesMention": [],
+  "synthetic": {
+    "image": "06-ghost.png",
+    "sha256": "7e940c76fb6c14c51614338d1be7b6c84535a5342932592581842fab3de22112"
+  },
+  "placementByEye": null
+}

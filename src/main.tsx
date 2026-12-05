@@ -9,6 +9,8 @@ import App from './App.tsx'
 const DevBoardPage = lazy(() => import('./board/DevBoardPage.tsx'))
 const DevOverlayPage = lazy(() => import('./components/DevOverlayPage.tsx')) // /?dev=overlay
 const dev = new URLSearchParams(location.search).get('dev')
+const ScorecardPage = lazy(() => import('./pages/Scorecard.tsx')) // /scorecard
+const page = location.pathname.replace(/\/+$/, '') === '/scorecard' ? 'scorecard' : null
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -20,6 +22,10 @@ createRoot(document.getElementById('root')!).render(
       ) : dev === 'overlay' ? (
         <Suspense>
           <DevOverlayPage />
+        </Suspense>
+      ) : page === 'scorecard' ? (
+        <Suspense>
+          <ScorecardPage />
         </Suspense>
       ) : (
         <App />

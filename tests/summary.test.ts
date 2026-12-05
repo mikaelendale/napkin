@@ -90,3 +90,21 @@ test('placesPhrase and pluralise', () => {
   assert.equal(pluralise('berry'), 'berries')
   assert.equal(pluralise('patch'), 'patches')
 })
+
+test('a toggle on a landmark that is itself a switch reads "flip the switch", not "the switch on the switch"', () => {
+  const spec = {
+    theme: 'lightbulb badge',
+    shape: { kind: 'rounded_rect' as const, box_2d: [100, 100, 900, 900] },
+    landmarks: [
+      { id: 'lightbulb', label: 'lightbulb', box_2d: [300, 200, 450, 320] },
+      { id: 'switch', label: 'switch', box_2d: [500, 550, 700, 800] },
+    ],
+    groups: [{ id: 'bulb_group', trigger: 'toggle' as const, control_at: 'switch' }],
+    lights: [{ at: 'lightbulb', color: 'yellow' as const, group: 'bulb_group' }],
+    notes: [],
+    unsupported: [],
+  }
+  const s = summarize(spec)
+  assert.match(s.headline, /when you flip the switch\./)
+  assert.doesNotMatch(s.headline, /switch on the switch/)
+})

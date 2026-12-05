@@ -500,7 +500,8 @@ export function toTscircuit(netlist: Netlist): string {
   const outline = netlist.board.outline.map((p) => `{ x: ${num(p.x)}, y: ${num(p.y)} }`).join(', ')
   const lines = [
     'export default () => (',
-    `  <board outline={[${outline}]}>`,
+    // JLCPCB's standard 2-layer via: 0.3 mm hole, 0.6 mm pad. The router's default (0.2/0.3) costs extra to fabricate.
+    `  <board outline={[${outline}]} minViaHoleDiameter="0.3mm" minViaPadDiameter="0.6mm">`,
     ...netlist.parts.map((p) => `    ${partJsx(p)}`),
     ...netlist.wires.map((w) => `    <trace from=${JSON.stringify(sel(w.from))} to=${JSON.stringify(sel(w.to))} />`),
     '  </board>',

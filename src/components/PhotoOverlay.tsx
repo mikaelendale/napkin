@@ -143,7 +143,7 @@ export function PhotoOverlay({
                         )}
                       >
                         {lm.label}
-                        {control && <span className="text-foreground/60"> · {control}</span>}
+                        {control && !labelSaysControl(lm.label, control) && <span className="text-foreground/60"> · {control}</span>}
                       </span>
                     </Box>
                   )
@@ -179,4 +179,9 @@ export function PhotoOverlay({
       )}
     </div>
   )
+}
+
+/** Skip the "· switch" / "· press" suffix when the label already says it ("switch · switch"). */
+function labelSaysControl(label: string, control: string): boolean {
+  return control === 'switch' ? /\b(switch|lever|toggle)\b/i.test(label) : /\b(button|press)\b/i.test(label)
 }

@@ -1,5 +1,6 @@
 // The page's flow: Draw -> Understand -> Board. One photo at a time; a new photo cancels the old run.
-// Also: confirm-step edits (no AI), saved runs ("Replay last good run"), and saved-run fallback for samples.
+// Also: confirm-step edits (no AI), "Change it" (typed or spoken edits through the agent, then an automatic rebuild),
+// saved runs ("Replay last good run"), and saved-run fallback for samples.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { buildWithRetry } from '../../core/compile.js'
 import type { IntentSpec } from '../../core/schema.js'
@@ -47,6 +48,12 @@ export type NapkinState = {
   savedBoard?: { spec: IntentSpec; board: Board }
   /** A last good run is saved in this browser. */
   lastGood: boolean
+  /** A "Change it" request in flight: the agent is reading it, then the board rebuilds. The old board stays on screen. */
+  change?: { text: string; phase: 'agent' | 'build' }
+  /** The last change that finished: the header timer shows its own time ("Changed in N s"). */
+  lastChange?: { text: string; ms: number }
+  /** A change that failed; the old board stays in place. */
+  changeError?: Friendly & { text: string }
 }
 
 const initial: NapkinState = { stage: 'draw', steps: [], thinking: false, building: false, lastGood: false }
@@ -55,6 +62,44 @@ const initial: NapkinState = { stage: 'draw', steps: [], thinking: false, buildi
 const AGENT_TIMEOUT_MS = 45_000
 const REPLAY_SPEED = 1.5
 const FALLBACK_SPEED = 2.5
+
+/** Compile the plan and build it in the browser worker, scaling up if the board is too tight. */
+async function buildSpec(spec: IntentSpec, photo: Photo): Promise<Board> {
+  const t0 = performance.now()
+  let lastThrown: string[] = []
+  const result = await buildWithRetry(
+    spec,
+    async (code) => {
+      const r: BoardBuild = await buildBoard(code)
+      lastThrown = r.circuitJson.length === 0 ? r.errors : []
+      return r
+    },
+    3,
+    { imageAspect: photo.width / photo.height },
+  )
+  const errors = [...new Set([...lastThrown, ...result.errors.map((e) => e.message)])]
+  return {
+    circuitJson: result.circuitJson,
+    errors,
+    stats: result.stats,
+    tries: result.tries,
+    scale: result.scale,
+    ms: Math.round(performance.now() - t0),
+    code: result.code,
+  }
+}
+
+const isGood = (board: Board) => board.errors.length === 0 && board.circuitJson.length > 0
+
+/** Save a run with a clean board as "last good run" (IndexedDB). Resolves true if it was saved. */
+async function saveGood(photo: Photo, steps: Step[], spec: IntentSpec, agentMs: number, board: Board): Promise<boolean> {
+  if (!isGood(board)) return false
+  const { id: _photoId, ...savedPhoto } = photo
+  const run: SavedRun = { version: 1, savedAt: new Date().toISOString(), photo: savedPhoto, steps, spec, agentMs, board }
+  return saveLastGoodRun(run)
+    .then(() => true)
+    .catch(() => false) // private mode or storage full: replay just stays unavailable
+}
 
 export function useNapkin() {
   const [state, setState] = useState<NapkinState>(initial)
@@ -186,53 +231,104 @@ export function useNapkin() {
       return
     }
 
-    patch({ stage: 'board', building: true, buildError: undefined, board: undefined })
-    const t0 = performance.now()
-    let lastThrown: string[] = []
+    patch({ stage: 'board', building: true, buildError: undefined, board: undefined, lastChange: undefined, changeError: undefined })
     try {
-      const result = await buildWithRetry(
-        spec,
-        async (code) => {
-          const r: BoardBuild = await buildBoard(code)
-          lastThrown = r.circuitJson.length === 0 ? r.errors : []
-          return r
-        },
-        3,
-        { imageAspect: photo.width / photo.height },
-      )
+      const board = await buildSpec(spec, photo)
       if (id !== runRef.current) return
-      const errors = [...new Set([...lastThrown, ...result.errors.map((e) => e.message)])]
-      const board: Board = {
-        circuitJson: result.circuitJson,
-        errors,
-        stats: result.stats,
-        tries: result.tries,
-        scale: result.scale,
-        ms: Math.round(performance.now() - t0),
-        code: result.code,
-      }
       patch({ building: false, board, savedBoard: { spec, board } })
-
-      if (errors.length === 0 && result.circuitJson.length > 0) {
-        const { id: _photoId, ...savedPhoto } = photo
-        const run: SavedRun = {
-          version: 1,
-          savedAt: new Date().toISOString(),
-          photo: savedPhoto,
-          steps,
-          spec,
-          agentMs: agentMs ?? 0,
-          board,
-        }
-        saveLastGoodRun(run)
-          .then(() => patch({ lastGood: true }))
-          .catch(() => {}) // private mode or storage full: replay just stays unavailable
-      }
+      void saveGood(photo, steps, spec, agentMs ?? 0, board).then((ok) => ok && patch({ lastGood: true }))
     } catch (err) {
       if (isSuperseded(err) || id !== runRef.current) return
       patch({ building: false, buildError: friendlyError(err, 'build') })
     }
   }, [patch])
+
+  /**
+   * "Change it": send the current plan and the request (typed or transcribed) through the same agent, then rebuild
+   * the board automatically. The old board stays visible until the new one is ready; a failure leaves it in place.
+   */
+  const changeIt = useCallback(
+    async (text: string) => {
+      const request = text.trim()
+      const { spec, photo, board, agentMs: prevAgentMs } = stateRef.current
+      if (!request || !spec || !photo || !board) return
+      const id = newRun()
+      const ac = new AbortController()
+      abortRef.current = ac
+      const live = () => id === runRef.current
+      let timedOut = false
+      const timer = window.setTimeout(() => {
+        timedOut = true
+        ac.abort()
+      }, AGENT_TIMEOUT_MS)
+      const t0 = performance.now()
+      const first: Step = { label: `Change: "${request}"`, at: 0 }
+      setState((s) => ({
+        ...s,
+        stage: 'board',
+        steps: [first],
+        thinking: true,
+        note: undefined,
+        buildError: undefined,
+        changeError: undefined,
+        change: { text: request, phase: 'agent' },
+      }))
+
+      let next: IntentSpec | undefined
+      let agentAt = 0
+      let failure: unknown
+      try {
+        for await (const e of streamDesign({ current: spec, text: request }, ac.signal)) {
+          if (!live()) return
+          const at = Math.round(performance.now() - t0)
+          if (e.type === 'step') setState((s) => ({ ...s, steps: [...s.steps, { label: e.label, at }] }))
+          else if (e.type === 'done') {
+            next = e.spec
+            agentAt = at
+          } else if (e.type === 'error') failure = e.message
+        }
+        if (!next && failure === undefined) failure = 'The agent stopped without a design.'
+      } catch (err) {
+        if (!live() || (ac.signal.aborted && !timedOut)) return
+        failure = timedOut ? 'The agent took too long.' : err
+      } finally {
+        window.clearTimeout(timer)
+      }
+      if (!live()) return
+      if (!next) {
+        patch({ thinking: false, change: undefined, changeError: { ...friendlyError(failure, 'agent'), text: request } })
+        return
+      }
+
+      const spec2 = next
+      setState((s) => ({ ...s, spec: spec2, agentMs: agentAt, thinking: false, change: { text: request, phase: 'build' } }))
+      try {
+        const board2 = await buildSpec(spec2, photo)
+        if (!live()) return
+        if (!isGood(board2) && board2.circuitJson.length === 0) throw new Error(board2.errors[0] ?? "The board didn't build.")
+        const steps = stateRef.current.steps
+        setState((s) => ({
+          ...s,
+          board: board2,
+          savedBoard: { spec: spec2, board: board2 },
+          change: undefined,
+          lastChange: { text: request, ms: agentAt + board2.ms },
+        }))
+        void saveGood(photo, steps, spec2, agentAt, board2).then((ok) => ok && patch({ lastGood: true }))
+      } catch (err) {
+        if (isSuperseded(err) || !live()) return
+        // The plan changed but the board didn't build: put the old plan back with the old board, and say so.
+        setState((s) => ({
+          ...s,
+          spec,
+          agentMs: prevAgentMs,
+          change: undefined,
+          changeError: { ...friendlyError(err, 'build'), text: request },
+        }))
+      }
+    },
+    [newRun, patch],
+  )
 
   /** Replays the last good run saved in this browser. Resolves false if there is none. */
   const replayLastGood = useCallback(async () => {
@@ -252,5 +348,5 @@ export function useNapkin() {
     setState((s) => ({ ...initial, lastGood: s.lastGood }))
   }, [newRun])
 
-  return { state, choosePhoto, retry, buildIt, editSpec, replayLastGood, reset }
+  return { state, choosePhoto, retry, buildIt, editSpec, changeIt, replayLastGood, reset }
 }

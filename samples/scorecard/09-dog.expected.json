@@ -1,0 +1,65 @@
+{
+  "n": 9,
+  "name": "dog",
+  "tests": "The wag goes to unsupported, the eyes still work",
+  "card": "tail wags, eyes red",
+  "back": "2 red lights in the eyes, always on. The wagging tail is refused as unsupported.",
+  "features": [
+    {
+      "id": "left_eye",
+      "label": "left eye",
+      "box": [
+        370,
+        370,
+        470,
+        470
+      ],
+      "count": [
+        1,
+        1
+      ],
+      "color": "red",
+      "trigger": "always",
+      "keywords": [
+        "eye"
+      ]
+    },
+    {
+      "id": "right_eye",
+      "label": "right eye",
+      "box": [
+        370,
+        530,
+        470,
+        630
+      ],
+      "count": [
+        1,
+        1
+      ],
+      "color": "red",
+      "trigger": "always",
+      "keywords": [
+        "eye"
+      ]
+    }
+  ],
+  "total": [
+    2,
+    2
+  ],
+  "controls": [],
+  "noLightIn": [],
+  "unsupported": [
+    {
+      "label": "tail wags",
+      "pattern": "wag"
+    }
+  ],
+  "notesMention": [],
+  "synthetic": {
+    "image": "09-dog.png",
+    "sha256": "d0651d3050b530038ab365a8ea01a6593a9c5b8876a21194cbbdfb6756376270"
+  },
+  "placementByEye": null
+}

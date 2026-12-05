@@ -1,0 +1,64 @@
+{
+  "n": 10,
+  "name": "pumpkin",
+  "tests": "Over the limit and unsupported: capped at 6 with a note, blink refused",
+  "card": "8 lights, blink",
+  "back": "6 lights inside the pumpkin (8 is over the limit: capped at 6, with a note). Always on. Blinking refused as unsupported.",
+  "features": [
+    {
+      "id": "pumpkin",
+      "label": "pumpkin",
+      "box": [
+        285,
+        150,
+        835,
+        850
+      ],
+      "count": [
+        6,
+        6
+      ],
+      "color": "any",
+      "trigger": "always",
+      "keywords": [
+        "eye",
+        "nose",
+        "mouth",
+        "tooth",
+        "teeth",
+        "cheek",
+        "pumpkin",
+        "stem",
+        "left",
+        "right",
+        "top",
+        "bottom",
+        "side",
+        "light"
+      ]
+    }
+  ],
+  "total": [
+    6,
+    6
+  ],
+  "controls": [],
+  "noLightIn": [],
+  "unsupported": [
+    {
+      "label": "blink",
+      "pattern": "blink"
+    }
+  ],
+  "notesMention": [
+    {
+      "label": "the cap from 8 to 6 lights",
+      "pattern": "\\b(8|eight|6|six)\\b"
+    }
+  ],
+  "synthetic": {
+    "image": "10-pumpkin.png",
+    "sha256": "237c025175eedc94a28a97796b719c51cd6cec67bdf83a2761ab8702b2ebbe1f"
+  },
+  "placementByEye": null
+}

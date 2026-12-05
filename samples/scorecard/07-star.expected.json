@@ -1,0 +1,127 @@
+{
+  "n": 7,
+  "name": "star",
+  "tests": "Spatial counting",
+  "card": "one light in each point",
+  "back": "5 lights, one in each point of the star. Always on (no trigger written). Colour not specified.",
+  "features": [
+    {
+      "id": "point_1",
+      "label": "point 1",
+      "box": [
+        100,
+        392,
+        379,
+        608
+      ],
+      "count": [
+        1,
+        1
+      ],
+      "color": "any",
+      "trigger": "always",
+      "keywords": [
+        "point",
+        "tip",
+        "arm"
+      ]
+    },
+    {
+      "id": "point_2",
+      "label": "point 2",
+      "box": [
+        339,
+        568,
+        546,
+        862
+      ],
+      "count": [
+        1,
+        1
+      ],
+      "color": "any",
+      "trigger": "always",
+      "keywords": [
+        "point",
+        "tip",
+        "arm"
+      ]
+    },
+    {
+      "id": "point_3",
+      "label": "point 3",
+      "box": [
+        506,
+        480,
+        791,
+        732
+      ],
+      "count": [
+        1,
+        1
+      ],
+      "color": "any",
+      "trigger": "always",
+      "keywords": [
+        "point",
+        "tip",
+        "arm"
+      ]
+    },
+    {
+      "id": "point_4",
+      "label": "point 4",
+      "box": [
+        506,
+        268,
+        791,
+        520
+      ],
+      "count": [
+        1,
+        1
+      ],
+      "color": "any",
+      "trigger": "always",
+      "keywords": [
+        "point",
+        "tip",
+        "arm"
+      ]
+    },
+    {
+      "id": "point_5",
+      "label": "point 5",
+      "box": [
+        339,
+        138,
+        546,
+        432
+      ],
+      "count": [
+        1,
+        1
+      ],
+      "color": "any",
+      "trigger": "always",
+      "keywords": [
+        "point",
+        "tip",
+        "arm"
+      ]
+    }
+  ],
+  "total": [
+    5,
+    5
+  ],
+  "controls": [],
+  "noLightIn": [],
+  "unsupported": [],
+  "notesMention": [],
+  "synthetic": {
+    "image": "07-star.png",
+    "sha256": "48ff353d53cf230b36d759a36ac9b4e564b919b20b44a717f90fed53eeadce44"
+  },
+  "placementByEye": null
+}

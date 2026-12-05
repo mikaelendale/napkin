@@ -40,7 +40,7 @@ export function describeGroup(spec: IntentSpec, group: Group): string {
   const where = spec.landmarks.find((l) => l.id === group.control_at)?.label ?? group.control_at ?? ''
   if (group.trigger === 'always') return 'always on'
   if (group.trigger === 'press') return `press the ${where}`.trim()
-  return `flip the switch on the ${where}`.trim()
+  return /\b(switch|lever|toggle)\b/i.test(where) ? `flip the ${where}`.trim() : `flip the switch on the ${where}`.trim()
 }
 
 /** True if the landmark holds a light (only lights open the confirm-step editor). */

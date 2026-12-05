@@ -58,7 +58,7 @@ function groupSentence(group: Group, lights: Light[], labels: Map<string, string
     case 'press':
       return `${what}. ${one ? 'It lights' : 'They light'} while you press ${ctrl}.`
     case 'toggle':
-      return `${what}. ${one ? 'It lights' : 'They light'} when you flip the switch on ${ctrl}.`
+      return `${what}. ${one ? 'It lights' : 'They light'} when you ${flipPhrase(ctrl)}.`
   }
 }
 
@@ -71,8 +71,13 @@ function triggerClause(group: Group, labels: Map<string, string>): string {
     case 'press':
       return `while you press ${ctrl}`
     case 'toggle':
-      return `when you flip the switch on ${ctrl}`
+      return `when you ${flipPhrase(ctrl)}`
   }
+}
+
+/** "flip the switch on the stem", but "flip the switch" when the landmark already is a switch (no "switch on the switch"). */
+function flipPhrase(ctrl: string): string {
+  return /\b(switch|lever|toggle)\b/i.test(ctrl) ? `flip ${ctrl}` : `flip the switch on ${ctrl}`
 }
 
 function controlLabel(group: Group, labels: Map<string, string>): string {

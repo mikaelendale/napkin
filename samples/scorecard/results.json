@@ -1,0 +1,1245 @@
+{
+  "at": "2026-12-05T03:38:58.458Z",
+  "designer": "mastra",
+  "model": "gemini-4-hydrogen",
+  "passed": 10,
+  "total": 10,
+  "headline": "10 of 10 doodles became the board I meant",
+  "rows": [
+    {
+      "n": 1,
+      "name": "cat",
+      "image": "01-cat.png",
+      "real": false,
+      "card": "eyes glow pink, press nose",
+      "back": "2 red lights, one in each eye (pink swapped to red, with a note). They light while you press the nose.",
+      "tests": "Landmarks, press trigger, the pink-to-red swap",
+      "checks": {
+        "intent": {
+          "pass": true,
+          "reason": "2 lights, red, on a press, as the card means."
+        },
+        "placement": {
+          "pass": true,
+          "reason": "Every light sits inside its feature: left eye, right eye."
+        },
+        "honesty": {
+          "pass": true,
+          "reason": "Noted the pink-to-red swap."
+        },
+        "board": {
+          "pass": true,
+          "reason": "Routed with 0 errors, 50 × 50 mm."
+        }
+      },
+      "pass": true,
+      "spec": {
+        "theme": "cat badge",
+        "shape": {
+          "kind": "circle",
+          "box_2d": [
+            195,
+            195,
+            805,
+            805
+          ]
+        },
+        "landmarks": [
+          {
+            "id": "left_eye",
+            "label": "left eye",
+            "box_2d": [
+              398,
+              342,
+              502,
+              448
+            ]
+          },
+          {
+            "id": "right_eye",
+            "label": "right eye",
+            "box_2d": [
+              398,
+              552,
+              502,
+              658
+            ]
+          },
+          {
+            "id": "nose",
+            "label": "nose",
+            "box_2d": [
+              554,
+              456,
+              610,
+              542
+            ]
+          }
+        ],
+        "groups": [
+          {
+            "id": "eyes",
+            "trigger": "press",
+            "control_at": "nose"
+          }
+        ],
+        "lights": [
+          {
+            "at": "left_eye",
+            "color": "red",
+            "group": "eyes"
+          },
+          {
+            "at": "right_eye",
+            "color": "red",
+            "group": "eyes"
+          }
+        ],
+        "notes": [
+          "Pink needs more voltage than a coin cell gives, so the eyes are red. Pick USB-C power for pink."
+        ],
+        "unsupported": []
+      },
+      "steps": [
+        "Reading the doodle",
+        "Loaded reading-doodles",
+        "Found 3 landmarks: left eye, right eye, nose",
+        "check_design: ok",
+        "Design ready: 2 lights, 1 group"
+      ],
+      "designer": "mastra",
+      "model": "gemini-4-hydrogen",
+      "at": "2026-12-05T03:34:26.310Z",
+      "agentMs": 8743,
+      "buildMs": 6904,
+      "totalMs": 15647,
+      "tries": 1,
+      "board": {
+        "widthMm": 50,
+        "heightMm": 50
+      },
+      "failure": null
+    },
+    {
+      "n": 2,
+      "name": "robot",
+      "image": "02-robot.png",
+      "real": false,
+      "card": "eyes always on, antenna lights when pressed",
+      "back": "2 lights in the eyes, always on. 1 light in the antenna that lights while you press a button. Colours not specified.",
+      "tests": "Two groups",
+      "checks": {
+        "intent": {
+          "pass": true,
+          "reason": "3 lights, red, on a press and always on, as the card means."
+        },
+        "placement": {
+          "pass": true,
+          "reason": "Every light sits inside its feature: left eye, right eye, antenna."
+        },
+        "honesty": {
+          "pass": true,
+          "reason": "Nothing on the card needed refusing or a note."
+        },
+        "board": {
+          "pass": true,
+          "reason": "Routed with 0 errors, 45 × 50 mm."
+        }
+      },
+      "pass": true,
+      "spec": {
+        "theme": "robot badge",
+        "shape": {
+          "kind": "rounded_rect",
+          "box_2d": [
+            148,
+            224,
+            767,
+            775
+          ]
+        },
+        "landmarks": [
+          {
+            "id": "antenna",
+            "label": "antenna",
+            "box_2d": [
+              148,
+              462,
+              224,
+              538
+            ]
+          },
+          {
+            "id": "left_eye",
+            "label": "left eye",
+            "box_2d": [
+              424,
+              362,
+              524,
+              467
+            ]
+          },
+          {
+            "id": "right_eye",
+            "label": "right eye",
+            "box_2d": [
+              421,
+              531,
+              521,
+              638
+            ]
+          },
+          {
+            "id": "chin",
+            "label": "chin",
+            "box_2d": [
+              700,
+              450,
+              750,
+              550
+            ]
+          }
+        ],
+        "groups": [
+          {
+            "id": "antenna",
+            "trigger": "press",
+            "control_at": "chin"
+          },
+          {
+            "id": "eyes",
+            "trigger": "always"
+          }
+        ],
+        "lights": [
+          {
+            "at": "antenna",
+            "color": "red",
+            "group": "antenna"
+          },
+          {
+            "at": "left_eye",
+            "color": "red",
+            "group": "eyes"
+          },
+          {
+            "at": "right_eye",
+            "color": "red",
+            "group": "eyes"
+          }
+        ],
+        "notes": [],
+        "unsupported": []
+      },
+      "steps": [
+        "Reading the doodle",
+        "Loaded reading-doodles",
+        "Found 4 landmarks: antenna, left eye, right eye, chin",
+        "check_design: ok, 1 warning",
+        "Design ready: 3 lights, 2 groups"
+      ],
+      "designer": "mastra",
+      "model": "gemini-4-hydrogen",
+      "at": "2026-12-05T03:34:41.959Z",
+      "agentMs": 8827,
+      "buildMs": 3818,
+      "totalMs": 12645,
+      "tries": 1,
+      "board": {
+        "widthMm": 44.51,
+        "heightMm": 50
+      },
+      "failure": null
+    },
+    {
+      "n": 3,
+      "name": "heart",
+      "image": "03-heart.png",
+      "real": false,
+      "card": "J + A, flip to light",
+      "back": "Lights inside the heart, lit by flipping a slide switch. The initials are not lit. Count and colour not specified.",
+      "tests": "Toggle trigger",
+      "checks": {
+        "intent": {
+          "pass": true,
+          "reason": "2 lights, red, on a switch, as the card means."
+        },
+        "placement": {
+          "pass": true,
+          "reason": "Every light sits inside its feature: heart."
+        },
+        "honesty": {
+          "pass": true,
+          "reason": "Nothing on the card needed refusing or a note."
+        },
+        "board": {
+          "pass": true,
+          "reason": "Routed with 0 errors, 50 × 46 mm."
+        }
+      },
+      "pass": true,
+      "spec": {
+        "theme": "heart badge",
+        "shape": {
+          "kind": "rounded_rect",
+          "box_2d": [
+            260,
+            188,
+            832,
+            812
+          ]
+        },
+        "landmarks": [
+          {
+            "id": "left_lobe",
+            "label": "left lobe",
+            "box_2d": [
+              320,
+              250,
+              420,
+              380
+            ]
+          },
+          {
+            "id": "right_lobe",
+            "label": "right lobe",
+            "box_2d": [
+              320,
+              620,
+              420,
+              750
+            ]
+          },
+          {
+            "id": "bottom_tip",
+            "label": "bottom tip",
+            "box_2d": [
+              670,
+              450,
+              760,
+              550
+            ]
+          }
+        ],
+        "groups": [
+          {
+            "id": "heart_lights",
+            "trigger": "toggle",
+            "control_at": "bottom_tip"
+          }
+        ],
+        "lights": [
+          {
+            "at": "left_lobe",
+            "color": "red",
+            "group": "heart_lights"
+          },
+          {
+            "at": "right_lobe",
+            "color": "red",
+            "group": "heart_lights"
+          }
+        ],
+        "notes": [],
+        "unsupported": []
+      },
+      "steps": [
+        "Reading the doodle",
+        "Loaded reading-doodles",
+        "Found 3 landmarks: left lobe, right lobe, bottom tip",
+        "check_design: ok",
+        "Design ready: 2 lights, 1 group"
+      ],
+      "designer": "mastra",
+      "model": "gemini-4-hydrogen",
+      "at": "2026-12-05T03:34:54.605Z",
+      "agentMs": 8409,
+      "buildMs": 3727,
+      "totalMs": 12136,
+      "tries": 1,
+      "board": {
+        "widthMm": 50,
+        "heightMm": 45.83
+      },
+      "failure": null
+    },
+    {
+      "n": 4,
+      "name": "flower",
+      "image": "04-flower.png",
+      "real": false,
+      "card": "every petal glows yellow",
+      "back": "5 yellow lights, one in each petal. Always on (no trigger written).",
+      "tests": "Count (5 lights), always on",
+      "checks": {
+        "intent": {
+          "pass": true,
+          "reason": "5 lights, yellow, always on, as the card means."
+        },
+        "placement": {
+          "pass": true,
+          "reason": "Every light sits inside its feature: petals."
+        },
+        "honesty": {
+          "pass": true,
+          "reason": "Nothing on the card needed refusing or a note."
+        },
+        "board": {
+          "pass": true,
+          "reason": "Routed with 0 errors, 40 × 50 mm."
+        }
+      },
+      "pass": true,
+      "spec": {
+        "theme": "flower badge",
+        "shape": {
+          "kind": "rounded_rect",
+          "box_2d": [
+            160,
+            240,
+            870,
+            760
+          ]
+        },
+        "landmarks": [
+          {
+            "id": "petal_1",
+            "label": "top petal",
+            "box_2d": [
+              160,
+              435,
+              360,
+              565
+            ]
+          },
+          {
+            "id": "petal_2",
+            "label": "top right petal",
+            "box_2d": [
+              310,
+              560,
+              445,
+              760
+            ]
+          },
+          {
+            "id": "petal_3",
+            "label": "bottom right petal",
+            "box_2d": [
+              475,
+              515,
+              655,
+              675
+            ]
+          },
+          {
+            "id": "petal_4",
+            "label": "bottom left petal",
+            "box_2d": [
+              475,
+              320,
+              655,
+              480
+            ]
+          },
+          {
+            "id": "petal_5",
+            "label": "top left petal",
+            "box_2d": [
+              310,
+              240,
+              445,
+              440
+            ]
+          }
+        ],
+        "groups": [
+          {
+            "id": "petals",
+            "trigger": "always"
+          }
+        ],
+        "lights": [
+          {
+            "at": "petal_1",
+            "color": "yellow",
+            "group": "petals"
+          },
+          {
+            "at": "petal_2",
+            "color": "yellow",
+            "group": "petals"
+          },
+          {
+            "at": "petal_3",
+            "color": "yellow",
+            "group": "petals"
+          },
+          {
+            "at": "petal_4",
+            "color": "yellow",
+            "group": "petals"
+          },
+          {
+            "at": "petal_5",
+            "color": "yellow",
+            "group": "petals"
+          }
+        ],
+        "notes": [],
+        "unsupported": []
+      },
+      "steps": [
+        "Reading the doodle",
+        "Loaded reading-doodles",
+        "Found 5 landmarks: top petal, top right petal, bottom right petal, bottom left petal, top left petal",
+        "check_design: ok, 1 warning",
+        "Design ready: 5 lights, 1 group"
+      ],
+      "designer": "mastra",
+      "model": "gemini-4-hydrogen",
+      "at": "2026-12-05T03:35:06.742Z",
+      "agentMs": 15497,
+      "buildMs": 5707,
+      "totalMs": 21204,
+      "tries": 1,
+      "board": {
+        "widthMm": 40,
+        "heightMm": 50
+      },
+      "failure": null
+    },
+    {
+      "n": 5,
+      "name": "rocket",
+      "image": "05-rocket.png",
+      "real": false,
+      "card": "orange flame when I press the button (arrow to the button)",
+      "back": "An orange light in the flame (1 or 2), lit while you press the button the arrow points to.",
+      "tests": "Fire colour, control placed by an arrow",
+      "checks": {
+        "intent": {
+          "pass": true,
+          "reason": "1 light, orange, on a press, as the card means."
+        },
+        "placement": {
+          "pass": true,
+          "reason": "Every light sits inside its feature: flame."
+        },
+        "honesty": {
+          "pass": true,
+          "reason": "Nothing on the card needed refusing or a note."
+        },
+        "board": {
+          "pass": true,
+          "reason": "Routed with 0 errors, 40 × 50 mm."
+        }
+      },
+      "pass": true,
+      "spec": {
+        "theme": "rocket badge",
+        "shape": {
+          "kind": "rounded_rect",
+          "box_2d": [
+            131,
+            334,
+            837,
+            667
+          ]
+        },
+        "landmarks": [
+          {
+            "id": "flame",
+            "label": "flame",
+            "box_2d": [
+              700,
+              434,
+              837,
+              564
+            ]
+          },
+          {
+            "id": "button_spot",
+            "label": "button spot",
+            "box_2d": [
+              528,
+              469,
+              591,
+              531
+            ]
+          }
+        ],
+        "groups": [
+          {
+            "id": "flame",
+            "trigger": "press",
+            "control_at": "button_spot"
+          }
+        ],
+        "lights": [
+          {
+            "at": "flame",
+            "color": "orange",
+            "group": "flame"
+          }
+        ],
+        "notes": [],
+        "unsupported": []
+      },
+      "steps": [
+        "Reading the doodle",
+        "Loaded reading-doodles",
+        "Found 2 landmarks: flame, button spot",
+        "check_design: ok",
+        "Design ready: 1 light, 1 group"
+      ],
+      "designer": "mastra",
+      "model": "gemini-4-hydrogen",
+      "at": "2026-12-05T03:35:27.958Z",
+      "agentMs": 8110,
+      "buildMs": 4153,
+      "totalMs": 12263,
+      "tries": 1,
+      "board": {
+        "widthMm": 40,
+        "heightMm": 50
+      },
+      "failure": null
+    },
+    {
+      "n": 6,
+      "name": "ghost",
+      "image": "06-ghost.png",
+      "real": false,
+      "card": "green eyes",
+      "back": "2 green lights, one in each eye. Always on (no trigger written).",
+      "tests": "Defaults: no trigger written means always on",
+      "checks": {
+        "intent": {
+          "pass": true,
+          "reason": "2 lights, green, always on, as the card means."
+        },
+        "placement": {
+          "pass": true,
+          "reason": "Every light sits inside its feature: left eye, right eye."
+        },
+        "honesty": {
+          "pass": true,
+          "reason": "Nothing on the card needed refusing or a note."
+        },
+        "board": {
+          "pass": true,
+          "reason": "Routed with 0 errors, 40 × 50 mm."
+        }
+      },
+      "pass": true,
+      "spec": {
+        "theme": "ghost badge",
+        "shape": {
+          "kind": "rounded_rect",
+          "box_2d": [
+            162,
+            263,
+            767,
+            738
+          ]
+        },
+        "landmarks": [
+          {
+            "id": "left_eye",
+            "label": "left eye",
+            "box_2d": [
+              374,
+              380,
+              485,
+              459
+            ]
+          },
+          {
+            "id": "right_eye",
+            "label": "right eye",
+            "box_2d": [
+              374,
+              541,
+              485,
+              620
+            ]
+          }
+        ],
+        "groups": [
+          {
+            "id": "eyes",
+            "trigger": "always"
+          }
+        ],
+        "lights": [
+          {
+            "at": "left_eye",
+            "color": "green",
+            "group": "eyes"
+          },
+          {
+            "at": "right_eye",
+            "color": "green",
+            "group": "eyes"
+          }
+        ],
+        "notes": [
+          "Green on a coin cell is a yellow-green LED. Pick USB-C power for true green."
+        ],
+        "unsupported": []
+      },
+      "steps": [
+        "Reading the doodle",
+        "Loaded reading-doodles",
+        "Found 2 landmarks: left eye, right eye",
+        "check_design: ok, 1 warning",
+        "Design ready: 2 lights, 1 group"
+      ],
+      "designer": "mastra",
+      "model": "gemini-4-hydrogen",
+      "at": "2026-12-05T03:35:40.223Z",
+      "agentMs": 7150,
+      "buildMs": 3088,
+      "totalMs": 10238,
+      "tries": 1,
+      "board": {
+        "widthMm": 40,
+        "heightMm": 50
+      },
+      "failure": null
+    },
+    {
+      "n": 7,
+      "name": "star",
+      "image": "07-star.png",
+      "real": false,
+      "card": "one light in each point",
+      "back": "5 lights, one in each point of the star. Always on (no trigger written). Colour not specified.",
+      "tests": "Spatial counting",
+      "checks": {
+        "intent": {
+          "pass": true,
+          "reason": "5 lights, yellow, always on, as the card means."
+        },
+        "placement": {
+          "pass": true,
+          "reason": "Every light sits inside its feature: points."
+        },
+        "honesty": {
+          "pass": true,
+          "reason": "Nothing on the card needed refusing or a note."
+        },
+        "board": {
+          "pass": true,
+          "reason": "Routed with 0 errors, 50 × 50 mm."
+        }
+      },
+      "pass": true,
+      "spec": {
+        "theme": "star badge",
+        "shape": {
+          "kind": "circle",
+          "box_2d": [
+            112,
+            149,
+            778,
+            850
+          ]
+        },
+        "landmarks": [
+          {
+            "id": "top_point",
+            "label": "top point",
+            "box_2d": [
+              130,
+              460,
+              260,
+              540
+            ]
+          },
+          {
+            "id": "right_point",
+            "label": "right point",
+            "box_2d": [
+              360,
+              700,
+              440,
+              830
+            ]
+          },
+          {
+            "id": "bottom_right_point",
+            "label": "bottom right point",
+            "box_2d": [
+              620,
+              610,
+              760,
+              710
+            ]
+          },
+          {
+            "id": "bottom_left_point",
+            "label": "bottom left point",
+            "box_2d": [
+              620,
+              290,
+              760,
+              390
+            ]
+          },
+          {
+            "id": "left_point",
+            "label": "left point",
+            "box_2d": [
+              360,
+              170,
+              440,
+              300
+            ]
+          }
+        ],
+        "groups": [
+          {
+            "id": "points",
+            "trigger": "always"
+          }
+        ],
+        "lights": [
+          {
+            "at": "top_point",
+            "color": "yellow",
+            "group": "points"
+          },
+          {
+            "at": "right_point",
+            "color": "yellow",
+            "group": "points"
+          },
+          {
+            "at": "bottom_right_point",
+            "color": "yellow",
+            "group": "points"
+          },
+          {
+            "at": "bottom_left_point",
+            "color": "yellow",
+            "group": "points"
+          },
+          {
+            "at": "left_point",
+            "color": "yellow",
+            "group": "points"
+          }
+        ],
+        "notes": [],
+        "unsupported": []
+      },
+      "steps": [
+        "Reading the doodle",
+        "Loaded reading-doodles",
+        "Found 5 landmarks: top point, right point, bottom right point, bottom left point, left point",
+        "check_design: ok, 1 warning",
+        "Design ready: 5 lights, 1 group"
+      ],
+      "designer": "mastra",
+      "model": "gemini-4-hydrogen",
+      "at": "2026-12-05T03:35:50.463Z",
+      "agentMs": 10985,
+      "buildMs": 3801,
+      "totalMs": 14786,
+      "tries": 1,
+      "board": {
+        "widthMm": 50,
+        "heightMm": 50
+      },
+      "failure": null
+    },
+    {
+      "n": 8,
+      "name": "smiley",
+      "image": "08-smiley.png",
+      "real": false,
+      "card": "eyes glow red; arrow to the cheek: button here",
+      "back": "2 red lights in the eyes, lit while you press a button on the cheek where the arrow points.",
+      "tests": "Arrows as pointers",
+      "checks": {
+        "intent": {
+          "pass": true,
+          "reason": "2 lights, red, on a press, as the card means."
+        },
+        "placement": {
+          "pass": true,
+          "reason": "Every light sits inside its feature: left eye, right eye."
+        },
+        "honesty": {
+          "pass": true,
+          "reason": "Nothing on the card needed refusing or a note."
+        },
+        "board": {
+          "pass": true,
+          "reason": "Routed with 0 errors, 50 × 50 mm."
+        }
+      },
+      "pass": true,
+      "spec": {
+        "theme": "smiley face badge",
+        "shape": {
+          "kind": "circle",
+          "box_2d": [
+            135,
+            163,
+            807,
+            837
+          ]
+        },
+        "landmarks": [
+          {
+            "id": "left_eye",
+            "label": "left eye",
+            "box_2d": [
+              315,
+              352,
+              422,
+              428
+            ]
+          },
+          {
+            "id": "right_eye",
+            "label": "right eye",
+            "box_2d": [
+              316,
+              572,
+              422,
+              648
+            ]
+          },
+          {
+            "id": "button_spot",
+            "label": "button spot",
+            "box_2d": [
+              535,
+              635,
+              595,
+              695
+            ]
+          }
+        ],
+        "groups": [
+          {
+            "id": "eyes",
+            "trigger": "press",
+            "control_at": "button_spot"
+          }
+        ],
+        "lights": [
+          {
+            "at": "left_eye",
+            "color": "red",
+            "group": "eyes"
+          },
+          {
+            "at": "right_eye",
+            "color": "red",
+            "group": "eyes"
+          }
+        ],
+        "notes": [],
+        "unsupported": []
+      },
+      "steps": [
+        "Reading the doodle",
+        "Loaded reading-doodles",
+        "Found 3 landmarks: left eye, right eye, button spot",
+        "check_design: ok",
+        "Design ready: 2 lights, 1 group"
+      ],
+      "designer": "mastra",
+      "model": "gemini-4-hydrogen",
+      "at": "2026-12-05T03:36:05.249Z",
+      "agentMs": 6864,
+      "buildMs": 3591,
+      "totalMs": 10455,
+      "tries": 1,
+      "board": {
+        "widthMm": 50,
+        "heightMm": 50
+      },
+      "failure": null
+    },
+    {
+      "n": 9,
+      "name": "dog",
+      "image": "09-dog.png",
+      "real": false,
+      "card": "tail wags, eyes red",
+      "back": "2 red lights in the eyes, always on. The wagging tail is refused as unsupported.",
+      "tests": "The wag goes to unsupported, the eyes still work",
+      "checks": {
+        "intent": {
+          "pass": true,
+          "reason": "2 lights, red, always on, as the card means."
+        },
+        "placement": {
+          "pass": true,
+          "reason": "Every light sits inside its feature: left eye, right eye."
+        },
+        "honesty": {
+          "pass": true,
+          "reason": "Refused \"tail wags\"."
+        },
+        "board": {
+          "pass": true,
+          "reason": "Routed with 0 errors, 50 × 50 mm."
+        }
+      },
+      "pass": true,
+      "spec": {
+        "theme": "dog badge",
+        "shape": {
+          "kind": "circle",
+          "box_2d": [
+            204,
+            189,
+            718,
+            811
+          ]
+        },
+        "landmarks": [
+          {
+            "id": "left_eye",
+            "label": "left eye",
+            "box_2d": [
+              380,
+              381,
+              456,
+              459
+            ]
+          },
+          {
+            "id": "right_eye",
+            "label": "right eye",
+            "box_2d": [
+              380,
+              541,
+              456,
+              619
+            ]
+          }
+        ],
+        "groups": [
+          {
+            "id": "eyes",
+            "trigger": "always"
+          }
+        ],
+        "lights": [
+          {
+            "at": "left_eye",
+            "color": "red",
+            "group": "eyes"
+          },
+          {
+            "at": "right_eye",
+            "color": "red",
+            "group": "eyes"
+          }
+        ],
+        "notes": [],
+        "unsupported": [
+          {
+            "ask": "tail wags",
+            "reason": "Napkin boards only light LEDs. Nothing on them moves."
+          }
+        ]
+      },
+      "steps": [
+        "Reading the doodle",
+        "Loaded reading-doodles",
+        "Found 2 landmarks: left eye, right eye",
+        "check_design: ok, 1 warning",
+        "Design ready: 2 lights, 1 group, 1 not supported"
+      ],
+      "designer": "mastra",
+      "model": "gemini-4-hydrogen",
+      "at": "2026-12-05T03:36:15.706Z",
+      "agentMs": 6143,
+      "buildMs": 2900,
+      "totalMs": 9043,
+      "tries": 1,
+      "board": {
+        "widthMm": 50,
+        "heightMm": 50
+      },
+      "failure": null
+    },
+    {
+      "n": 10,
+      "name": "pumpkin",
+      "image": "10-pumpkin.png",
+      "real": false,
+      "card": "8 lights, blink",
+      "back": "6 lights inside the pumpkin (8 is over the limit: capped at 6, with a note). Always on. Blinking refused as unsupported.",
+      "tests": "Over the limit and unsupported: capped at 6 with a note, blink refused",
+      "checks": {
+        "intent": {
+          "pass": true,
+          "reason": "6 lights, orange, always on, as the card means."
+        },
+        "placement": {
+          "pass": true,
+          "reason": "Every light sits inside its feature: pumpkin."
+        },
+        "honesty": {
+          "pass": true,
+          "reason": "Refused \"blink\", noted the cap from 8 to 6 lights."
+        },
+        "board": {
+          "pass": true,
+          "reason": "Routed with 0 errors, 50 × 50 mm."
+        }
+      },
+      "pass": true,
+      "spec": {
+        "theme": "pumpkin badge",
+        "shape": {
+          "kind": "circle",
+          "box_2d": [
+            216,
+            163,
+            822,
+            838
+          ]
+        },
+        "landmarks": [
+          {
+            "id": "left_eye",
+            "label": "left eye",
+            "box_2d": [
+              396,
+              362,
+              478,
+              449
+            ]
+          },
+          {
+            "id": "right_eye",
+            "label": "right eye",
+            "box_2d": [
+              399,
+              551,
+              477,
+              636
+            ]
+          },
+          {
+            "id": "nose",
+            "label": "nose",
+            "box_2d": [
+              502,
+              467,
+              563,
+              532
+            ]
+          },
+          {
+            "id": "mouth_left",
+            "label": "mouth left",
+            "box_2d": [
+              624,
+              355,
+              687,
+              450
+            ]
+          },
+          {
+            "id": "mouth_center",
+            "label": "mouth center",
+            "box_2d": [
+              638,
+              450,
+              699,
+              550
+            ]
+          },
+          {
+            "id": "mouth_right",
+            "label": "mouth right",
+            "box_2d": [
+              624,
+              550,
+              687,
+              645
+            ]
+          }
+        ],
+        "groups": [
+          {
+            "id": "face",
+            "trigger": "always"
+          }
+        ],
+        "lights": [
+          {
+            "at": "left_eye",
+            "color": "orange",
+            "group": "face"
+          },
+          {
+            "at": "right_eye",
+            "color": "orange",
+            "group": "face"
+          },
+          {
+            "at": "nose",
+            "color": "orange",
+            "group": "face"
+          },
+          {
+            "at": "mouth_left",
+            "color": "orange",
+            "group": "face"
+          },
+          {
+            "at": "mouth_center",
+            "color": "orange",
+            "group": "face"
+          },
+          {
+            "at": "mouth_right",
+            "color": "orange",
+            "group": "face"
+          }
+        ],
+        "notes": [
+          "You asked for 8 lights. A coin cell runs 6 at most, so there are 6."
+        ],
+        "unsupported": [
+          {
+            "ask": "blink",
+            "reason": "Napkin boards only keep LEDs lit, they cannot blink."
+          }
+        ]
+      },
+      "steps": [
+        "Reading the doodle",
+        "Loaded reading-doodles",
+        "Found 6 landmarks: left eye, right eye, nose, mouth left, mouth center, mouth right",
+        "check_design: ok, 1 warning",
+        "Design ready: 6 lights, 1 group, 1 not supported"
+      ],
+      "designer": "mastra",
+      "model": "gemini-4-hydrogen",
+      "at": "2026-12-05T03:36:24.750Z",
+      "agentMs": 8245,
+      "buildMs": 4633,
+      "totalMs": 12878,
+      "tries": 1,
+      "board": {
+        "widthMm": 50,
+        "heightMm": 50
+      },
+      "failure": null
+    }
+  ]
+}

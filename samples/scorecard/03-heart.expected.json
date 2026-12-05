@@ -1,0 +1,66 @@
+{
+  "n": 3,
+  "name": "heart",
+  "tests": "Toggle trigger",
+  "card": "J + A, flip to light",
+  "back": "Lights inside the heart, lit by flipping a slide switch. The initials are not lit. Count and colour not specified.",
+  "features": [
+    {
+      "id": "heart",
+      "label": "heart",
+      "box": [
+        254,
+        176,
+        843,
+        824
+      ],
+      "count": [
+        1,
+        6
+      ],
+      "color": "any",
+      "trigger": "toggle",
+      "keywords": [
+        "heart",
+        "lobe",
+        "left",
+        "right",
+        "top",
+        "side",
+        "tip",
+        "point",
+        "edge"
+      ]
+    }
+  ],
+  "total": [
+    1,
+    6
+  ],
+  "controls": [
+    {
+      "trigger": "toggle",
+      "label": "anywhere (the card doesn't say)",
+      "box": null,
+      "keywords": []
+    }
+  ],
+  "noLightIn": [
+    {
+      "label": "initials",
+      "box": [
+        475,
+        386,
+        560,
+        585
+      ]
+    }
+  ],
+  "unsupported": [],
+  "notesMention": [],
+  "synthetic": {
+    "image": "03-heart.png",
+    "sha256": "fa1a8914f6681d4c2506ec6d2d6c75ce38f756ac0b2bf2a3f3bd63da8cbdb869"
+  },
+  "placementByEye": null
+}

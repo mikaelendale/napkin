@@ -1,0 +1,117 @@
+{
+  "n": 4,
+  "name": "flower",
+  "tests": "Count (5 lights), always on",
+  "card": "every petal glows yellow",
+  "back": "5 yellow lights, one in each petal. Always on (no trigger written).",
+  "features": [
+    {
+      "id": "petal_1",
+      "label": "petal 1",
+      "box": [
+        150,
+        425,
+        380,
+        575
+      ],
+      "count": [
+        1,
+        1
+      ],
+      "color": "yellow",
+      "trigger": "always",
+      "keywords": [
+        "petal"
+      ]
+    },
+    {
+      "id": "petal_2",
+      "label": "petal 2",
+      "box": [
+        299,
+        545,
+        459,
+        769
+      ],
+      "count": [
+        1,
+        1
+      ],
+      "color": "yellow",
+      "trigger": "always",
+      "keywords": [
+        "petal"
+      ]
+    },
+    {
+      "id": "petal_3",
+      "label": "petal 3",
+      "box": [
+        460,
+        506,
+        667,
+        688
+      ],
+      "count": [
+        1,
+        1
+      ],
+      "color": "yellow",
+      "trigger": "always",
+      "keywords": [
+        "petal"
+      ]
+    },
+    {
+      "id": "petal_4",
+      "label": "petal 4",
+      "box": [
+        460,
+        312,
+        667,
+        494
+      ],
+      "count": [
+        1,
+        1
+      ],
+      "color": "yellow",
+      "trigger": "always",
+      "keywords": [
+        "petal"
+      ]
+    },
+    {
+      "id": "petal_5",
+      "label": "petal 5",
+      "box": [
+        299,
+        231,
+        459,
+        455
+      ],
+      "count": [
+        1,
+        1
+      ],
+      "color": "yellow",
+      "trigger": "always",
+      "keywords": [
+        "petal"
+      ]
+    }
+  ],
+  "total": [
+    5,
+    5
+  ],
+  "controls": [],
+  "noLightIn": [],
+  "unsupported": [],
+  "notesMention": [],
+  "synthetic": {
+    "image": "04-flower.png",
+    "sha256": "f4bdc0d9e66d16ecf5f1901ddaf0117f04e15da1b1f2e12e22c54c671c91da1b"
+  },
+  "placementByEye": null
+}

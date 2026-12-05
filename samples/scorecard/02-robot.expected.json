@@ -1,0 +1,86 @@
+{
+  "n": 2,
+  "name": "robot",
+  "tests": "Two groups",
+  "card": "eyes always on, antenna lights when pressed",
+  "back": "2 lights in the eyes, always on. 1 light in the antenna that lights while you press a button. Colours not specified.",
+  "features": [
+    {
+      "id": "left_eye",
+      "label": "left eye",
+      "box": [
+        410,
+        350,
+        535,
+        480
+      ],
+      "count": [
+        1,
+        1
+      ],
+      "color": "any",
+      "trigger": "always",
+      "keywords": [
+        "eye"
+      ]
+    },
+    {
+      "id": "right_eye",
+      "label": "right eye",
+      "box": [
+        410,
+        520,
+        535,
+        650
+      ],
+      "count": [
+        1,
+        1
+      ],
+      "color": "any",
+      "trigger": "always",
+      "keywords": [
+        "eye"
+      ]
+    },
+    {
+      "id": "antenna",
+      "label": "antenna",
+      "box": [
+        135,
+        450,
+        355,
+        550
+      ],
+      "count": [
+        1,
+        1
+      ],
+      "color": "any",
+      "trigger": "press",
+      "keywords": [
+        "antenna"
+      ]
+    }
+  ],
+  "total": [
+    3,
+    3
+  ],
+  "controls": [
+    {
+      "trigger": "press",
+      "label": "anywhere (the card doesn't say)",
+      "box": null,
+      "keywords": []
+    }
+  ],
+  "noLightIn": [],
+  "unsupported": [],
+  "notesMention": [],
+  "synthetic": {
+    "image": "02-robot.png",
+    "sha256": "d69f3d4f7051f93ad954279a1eee06d6713b6d11b54b58b739649dd6469ef87e"
+  },
+  "placementByEye": null
+}

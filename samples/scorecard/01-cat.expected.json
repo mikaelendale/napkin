@@ -1,0 +1,79 @@
+{
+  "n": 1,
+  "name": "cat",
+  "tests": "Landmarks, press trigger, the pink-to-red swap",
+  "card": "eyes glow pink, press nose",
+  "back": "2 red lights, one in each eye (pink swapped to red, with a note). They light while you press the nose.",
+  "features": [
+    {
+      "id": "left_eye",
+      "label": "left eye",
+      "box": [
+        385,
+        330,
+        515,
+        460
+      ],
+      "count": [
+        1,
+        1
+      ],
+      "color": "red",
+      "trigger": "press",
+      "keywords": [
+        "eye"
+      ]
+    },
+    {
+      "id": "right_eye",
+      "label": "right eye",
+      "box": [
+        385,
+        540,
+        515,
+        670
+      ],
+      "count": [
+        1,
+        1
+      ],
+      "color": "red",
+      "trigger": "press",
+      "keywords": [
+        "eye"
+      ]
+    }
+  ],
+  "total": [
+    2,
+    2
+  ],
+  "controls": [
+    {
+      "trigger": "press",
+      "label": "nose",
+      "box": [
+        535,
+        438,
+        630,
+        562
+      ],
+      "keywords": [
+        "nose"
+      ]
+    }
+  ],
+  "noLightIn": [],
+  "unsupported": [],
+  "notesMention": [
+    {
+      "label": "the pink-to-red swap",
+      "pattern": "pink"
+    }
+  ],
+  "synthetic": {
+    "image": "01-cat.png",
+    "sha256": "0a2dbd3e992e77c4a949e8bc77641e290ce5177eeaf7cae6486c66d0c2b5eabe"
+  },
+  "placementByEye": null
+}

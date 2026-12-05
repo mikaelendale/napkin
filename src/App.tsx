@@ -21,7 +21,7 @@ import type { Sample } from '@/lib/samples'
 type Editing = { at: string; from: 'photo' | 'list' }
 
 export default function App() {
-  const { state, choosePhoto, retry, buildIt, editSpec, replayLastGood, reset } = useNapkin()
+  const { state, choosePhoto, retry, buildIt, editSpec, changeIt, replayLastGood, reset } = useNapkin()
   const { stage, photo, spec, board, agentMs, note, lastGood, thinking } = state
   const fileRef = useRef<HTMLInputElement>(null)
   const [loadingSample, setLoadingSample] = useState<string>()
@@ -57,7 +57,8 @@ export default function App() {
   }
 
   const canEdit = stage === 'understand' && Boolean(spec) && !thinking
-  const totalMs = board && agentMs !== undefined ? agentMs + board.ms : undefined
+  // After a "Change it", the timer shows the change's own time; it hides while a change is running.
+  const totalMs = state.change ? undefined : (state.lastChange?.ms ?? (board && agentMs !== undefined ? agentMs + board.ms : undefined))
 
   return (
     <div className="mx-auto flex min-h-svh max-w-[1600px] flex-col gap-4 p-4 md:h-svh md:p-6">
@@ -143,7 +144,7 @@ export default function App() {
             </div>
             {stage === 'board' && totalMs !== undefined && (
               <span className="animate-in fade-in shrink-0 font-mono text-sm tabular-nums duration-500">
-                Doodle to board in {(totalMs / 1000).toFixed(1)} s
+                {state.lastChange ? 'Changed in' : 'Doodle to board in'} {(totalMs / 1000).toFixed(1)} s
               </span>
             )}
           </CardHeader>
@@ -163,7 +164,9 @@ export default function App() {
                 onEdit={editSpec}
               />
             )}
-            {stage === 'board' && <BoardPanel state={state} onRebuild={() => void buildIt()} />}
+            {stage === 'board' && (
+              <BoardPanel state={state} onRebuild={() => void buildIt()} onChange={(text) => void changeIt(text)} />
+            )}
           </CardContent>
         </Card>
       </main>
@@ -172,7 +175,7 @@ export default function App() {
         <Card className="animate-in fade-in shrink-0 py-4 duration-500">
           <CardContent className="grid gap-6 px-5 md:grid-cols-2">
             <SummaryBlock spec={spec} compact />
-            <AgentTrace steps={state.steps} thinking={false} dense className="max-h-28" />
+            <AgentTrace steps={state.steps} thinking={state.thinking} dense className="max-h-28" />
           </CardContent>
         </Card>
       )}
