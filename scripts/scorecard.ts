@@ -16,6 +16,7 @@
 //   pnpm scorecard --spec-only             # no Gemini: reuse the saved designs, rebuild the boards, rescore
 //   pnpm scorecard --rescore               # no Gemini, no build: rescore saved results (e.g. after setting placementByEye)
 //   pnpm scorecard --only 1,9              # just these doodles; the others keep their saved rows
+//   pnpm scorecard --spec-only --no-cut    # boards keep the plan's plain shape (--no-print: no drawing on the silkscreen)
 import { createHash } from 'node:crypto'
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
@@ -231,6 +232,8 @@ async function main() {
   const specOnly = args.includes('--spec-only')
   const rescore = args.includes('--rescore')
   const only = option('--only')?.split(',').map(Number)
+  const cutToDrawing = !args.includes('--no-cut')
+  const printDrawing = !args.includes('--no-print')
 
   const saved: ScorecardResults | null = existsSync(RESULTS_FILE) ? JSON.parse(readFileSync(RESULTS_FILE, 'utf8')) : null
   const savedRow = (n: number) => saved?.rows.find((r) => r.n === n)
@@ -240,6 +243,7 @@ async function main() {
   const { pickDesigner } = await import('../designers/index.js')
   const { buildErrors, buildWithRetry } = await import('../core/compile.js')
   const { IntentSpec } = await import('../core/schema.js')
+  const { traceFile } = await import('./read-image.js')
   type Runner = {
     executeWithFsMap(o: { fsMap: Record<string, string>; mainComponentPath: string }): Promise<void>
     renderUntilSettled(): Promise<void>
@@ -308,14 +312,23 @@ async function main() {
 
     let savedBoard: Verdict | undefined
     if (row.spec && rescore && prev) {
-      Object.assign(row, { buildMs: prev.buildMs, tries: prev.tries, board: prev.board })
+      Object.assign(row, { buildMs: prev.buildMs, tries: prev.tries, board: prev.board, cut: prev.cut, traceMs: prev.traceMs })
       savedBoard = prev.checks.board
     } else if (row.spec) {
+      const photoFile = path.join(SCORECARD_DIR, file)
+      const traced = await traceFile(photoFile, row.spec)
+      row.traceMs = traced.decodeMs + traced.traceMs
       const tb = performance.now()
       try {
-        const built = await buildWithRetry(IntentSpec.parse(row.spec), buildInNode, 3, { imageAspect: imageAspect(path.join(SCORECARD_DIR, file)) })
+        const built = await buildWithRetry(IntentSpec.parse(row.spec), buildInNode, 3, {
+          imageAspect: imageAspect(photoFile),
+          drawing: traced.drawing,
+          cutToDrawing,
+          printDrawing,
+        })
         row.tries = built.tries
         row.board = { widthMm: built.stats.widthMm, heightMm: built.stats.heightMm }
+        row.cut = built.cut ?? null
         outcome = { failure: null, errors: buildErrors(built.circuitJson), ...row.board }
       } catch (err) {
         outcome = { failure: `Compiler: ${errMsg(err)}`, errors: [] }
@@ -324,7 +337,7 @@ async function main() {
     } else {
       outcome = { failure: row.failure, errors: [] }
     }
-    row.totalMs = row.agentMs + row.buildMs
+    row.totalMs = row.agentMs + (row.traceMs ?? 0) + row.buildMs
 
     const scored = scoreDoodle(exp, row.spec, real, outcome, savedBoard)
     row.checks = scored.checks
@@ -332,8 +345,9 @@ async function main() {
     rows.push(row)
     const mark = (v: Verdict) => (v.pass === true ? 'pass' : v.pass === false ? 'FAIL' : 'eye?')
     console.log(
-      `${String(exp.n).padStart(2)} ${exp.name.padEnd(8)} ${real ? 'photo' : 'synth'}  intent ${mark(row.checks.intent)}  placement ${mark(row.checks.placement)}  honesty ${mark(row.checks.honesty)}  board ${mark(row.checks.board)}  ${(row.totalMs / 1000).toFixed(1)} s${row.pass ? '' : '   <- ' + Object.entries(row.checks).filter(([, v]) => v.pass !== true).map(([k, v]) => `${k}: ${v.reason}`).join(' | ')}`,
+      `${String(exp.n).padStart(2)} ${exp.name.padEnd(8)} ${real ? 'photo' : 'synth'}  intent ${mark(row.checks.intent)}  placement ${mark(row.checks.placement)}  honesty ${mark(row.checks.honesty)}  board ${mark(row.checks.board)}  cut ${!cutToDrawing ? 'off' : row.cut ? (row.cut.used ? 'yes' : 'no ') : '-  '}  trace ${((row.traceMs ?? 0) / 1000).toFixed(2)} s  ${(row.totalMs / 1000).toFixed(1)} s${row.pass ? '' : '   <- ' + Object.entries(row.checks).filter(([, v]) => v.pass !== true).map(([k, v]) => `${k}: ${v.reason}`).join(' | ')}`,
     )
+    if (cutToDrawing && row.cut && !row.cut.used) console.log(`   not cut: ${row.cut.reason ?? '(no reason given)'}`)
   }
 
   const passed = rows.filter((r) => r.pass).length

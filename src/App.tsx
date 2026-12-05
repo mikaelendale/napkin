@@ -21,7 +21,7 @@ import type { Sample } from '@/lib/samples'
 type Editing = { at: string; from: 'photo' | 'list' }
 
 export default function App() {
-  const { state, choosePhoto, retry, buildIt, editSpec, changeIt, replayLastGood, reset } = useNapkin()
+  const { state, choosePhoto, retry, buildIt, editSpec, changeIt, setLook, replayLastGood, reset } = useNapkin()
   const { stage, photo, spec, board, agentMs, note, lastGood, thinking } = state
   const fileRef = useRef<HTMLInputElement>(null)
   const [loadingSample, setLoadingSample] = useState<string>()
@@ -165,7 +165,12 @@ export default function App() {
               />
             )}
             {stage === 'board' && (
-              <BoardPanel state={state} onRebuild={() => void buildIt()} onChange={(text) => void changeIt(text)} />
+              <BoardPanel
+                state={state}
+                onRebuild={() => void buildIt()}
+                onChange={(text) => void changeIt(text)}
+                onLook={(change) => void setLook(change)}
+              />
             )}
           </CardContent>
         </Card>

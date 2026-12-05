@@ -1,6 +1,8 @@
 // The page's flow: Draw -> Understand -> Board. One photo at a time; a new photo cancels the old run.
 // Also: confirm-step edits (no AI), "Change it" (typed or spoken edits through the agent, then an automatic rebuild),
 // saved runs ("Replay last good run"), and saved-run fallback for samples.
+// Stretch: the doodle is traced once per photo (src/lib/trace-photo.ts); the board is cut to its outline and the
+// drawing goes on the silkscreen. Two toggles turn each off, and flipping one rebuilds without an AI call.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { buildWithRetry } from '../../core/compile.js'
 import type { IntentSpec } from '../../core/schema.js'
@@ -13,6 +15,7 @@ import { revivePhoto, type Photo } from '@/lib/photo'
 import { loadLastGoodRun, saveLastGoodRun } from '@/lib/runs-db'
 import { loadHeroRun, type SavedRun } from '@/lib/saved-run'
 import type { Sample } from '@/lib/samples'
+import { photoPixels, traceDrawing, type Drawing } from '@/lib/trace-photo'
 
 export type Stage = 'draw' | 'understand' | 'board'
 
@@ -26,7 +29,19 @@ export type Board = {
   scale: number
   ms: number
   code?: string
+  /** Whether the board follows the drawing's outline, and if not, one plain sentence why. */
+  cut?: { used: boolean; reason?: string }
+  /** The toggles this board was built with. Missing on boards saved before the drawing was traced: both off. */
+  look?: Look
 }
+
+/** Cut the board to the drawing's outline; print the drawing on the silkscreen. */
+export type Look = { cutToDrawing: boolean; printDrawing: boolean }
+const DEFAULT_LOOK: Look = { cutToDrawing: true, printDrawing: true }
+const NO_LOOK: Look = { cutToDrawing: false, printDrawing: false }
+const lookOf = (board: Board) => board.look ?? NO_LOOK
+const sameLook = (a: Look, b: Look) => a.cutToDrawing === b.cutToDrawing && a.printDrawing === b.printDrawing
+const boardKey = (spec: IntentSpec, look: Look) => `${+look.cutToDrawing}${+look.printDrawing}${JSON.stringify(spec)}`
 
 export type Source = { kind: 'upload' } | { kind: 'sample'; sample: Sample } | { kind: 'replay' }
 
@@ -54,9 +69,15 @@ export type NapkinState = {
   lastChange?: { text: string; ms: number }
   /** A change that failed; the old board stays in place. */
   changeError?: Friendly & { text: string }
+  /** The "Cut to drawing" and "Print drawing" toggles. Kept from photo to photo. */
+  look: Look
+  /** A toggle was flipped and the board is rebuilding (no AI call). The old board stays on screen. */
+  restyling?: boolean
 }
 
-const initial: NapkinState = { stage: 'draw', steps: [], thinking: false, building: false, lastGood: false }
+const initial: NapkinState = { stage: 'draw', steps: [], thinking: false, building: false, lastGood: false, look: DEFAULT_LOOK }
+/** A clean state for a new run, keeping what belongs to the browser rather than the run. */
+const fresh = (s: NapkinState): NapkinState => ({ ...initial, lastGood: s.lastGood, look: s.look })
 
 /** Over this, the agent is treated as failed (the plan's limit is 30 s; real runs take 8 to 22 s). */
 const AGENT_TIMEOUT_MS = 45_000
@@ -64,7 +85,7 @@ const REPLAY_SPEED = 1.5
 const FALLBACK_SPEED = 2.5
 
 /** Compile the plan and build it in the browser worker, scaling up if the board is too tight. */
-async function buildSpec(spec: IntentSpec, photo: Photo): Promise<Board> {
+async function buildSpec(spec: IntentSpec, photo: Photo, drawing: Drawing | undefined, look: Look): Promise<Board> {
   const t0 = performance.now()
   let lastThrown: string[] = []
   const result = await buildWithRetry(
@@ -75,9 +96,11 @@ async function buildSpec(spec: IntentSpec, photo: Photo): Promise<Board> {
       return r
     },
     3,
-    { imageAspect: photo.width / photo.height },
+    { imageAspect: photo.width / photo.height, drawing, ...look },
   )
   const errors = [...new Set([...lastThrown, ...result.errors.map((e) => e.message)])]
+  const cut =
+    result.cut ?? (look.cutToDrawing && !drawing ? { used: false, reason: "The drawing couldn't be traced, so the board keeps a plain shape." } : undefined)
   return {
     circuitJson: result.circuitJson,
     errors,
@@ -86,16 +109,25 @@ async function buildSpec(spec: IntentSpec, photo: Photo): Promise<Board> {
     scale: result.scale,
     ms: Math.round(performance.now() - t0),
     code: result.code,
+    cut,
+    look,
   }
 }
 
 const isGood = (board: Board) => board.errors.length === 0 && board.circuitJson.length > 0
 
 /** Save a run with a clean board as "last good run" (IndexedDB). Resolves true if it was saved. */
-async function saveGood(photo: Photo, steps: Step[], spec: IntentSpec, agentMs: number, board: Board): Promise<boolean> {
+async function saveGood(
+  photo: Photo,
+  steps: Step[],
+  spec: IntentSpec,
+  agentMs: number,
+  board: Board,
+  drawing: Drawing | undefined,
+): Promise<boolean> {
   if (!isGood(board)) return false
   const { id: _photoId, ...savedPhoto } = photo
-  const run: SavedRun = { version: 1, savedAt: new Date().toISOString(), photo: savedPhoto, steps, spec, agentMs, board }
+  const run: SavedRun = { version: 1, savedAt: new Date().toISOString(), photo: savedPhoto, steps, spec, agentMs, board, drawing }
   return saveLastGoodRun(run)
     .then(() => true)
     .catch(() => false) // private mode or storage full: replay just stays unavailable
@@ -111,8 +143,33 @@ export function useNapkin() {
   useLayoutEffect(() => {
     stateRef.current = state
   })
+  // The traced drawing for the photo on screen: traced once, as soon as the agent has fitted its shape box.
+  const drawingRef = useRef<{ photo: Photo; drawing: Promise<Drawing | undefined> } | null>(null)
+  // Boards already built for this photo, by plan and toggles, so flipping a toggle back is instant.
+  const boardsRef = useRef(new Map<string, Board>())
 
   const patch = useCallback((p: Partial<NapkinState>) => setState((s) => ({ ...s, ...p })), [])
+
+  /** The drawing for this photo. Traces it the first time; "Change it" and the toggles reuse it. Undefined if tracing failed. */
+  const drawingFor = useCallback((photo: Photo, spec: IntentSpec): Promise<Drawing | undefined> => {
+    const cur = drawingRef.current
+    if (cur?.photo === photo) return cur.drawing
+    const drawing = traceDrawing(photo, spec).catch(() => undefined)
+    drawingRef.current = { photo, drawing }
+    return drawing
+  }, [])
+
+  const remember = useCallback((spec: IntentSpec, board: Board) => {
+    const boards = boardsRef.current
+    boards.set(boardKey(spec, lookOf(board)), board)
+    while (boards.size > 8) boards.delete(boards.keys().next().value!)
+  }, [])
+
+  /** A new photo (or a replayed one): forget the old photo's drawing and boards. */
+  const forgetPhoto = useCallback((photo?: Photo, drawing?: Drawing) => {
+    drawingRef.current = photo && drawing ? { photo, drawing: Promise.resolve(drawing) } : null
+    boardsRef.current.clear()
+  }, [])
 
   useEffect(() => {
     void loadLastGoodRun().then((run) => run && patch({ lastGood: true }))
@@ -134,9 +191,10 @@ export function useNapkin() {
       const live = () => id === runRef.current
       const speed = opts.speed ?? REPLAY_SPEED
       const photo = opts.photo ?? revivePhoto(run.photo)
+      forgetPhoto(photo, run.drawing)
+      remember(run.spec, run.board)
       setState((s) => ({
-        ...initial,
-        lastGood: s.lastGood,
+        ...fresh(s),
         stage: 'understand',
         photo,
         source: { kind: 'replay' },
@@ -149,7 +207,7 @@ export function useNapkin() {
       for (const step of run.steps) later(step.at, () => setState((s) => ({ ...s, steps: [...s.steps, step] })))
       later(run.agentMs, () => setState((s) => ({ ...s, spec: run.spec, agentMs: run.agentMs, thinking: false })))
     },
-    [newRun],
+    [newRun, forgetPhoto, remember],
   )
 
   const design = useCallback(
@@ -164,7 +222,8 @@ export function useNapkin() {
         ac.abort()
       }, AGENT_TIMEOUT_MS)
       const t0 = performance.now()
-      setState((s) => ({ ...initial, lastGood: s.lastGood, stage: 'understand', photo, source, thinking: true }))
+      forgetPhoto()
+      setState((s) => ({ ...fresh(s), stage: 'understand', photo, source, thinking: true }))
 
       let failure: unknown
       let gotSpec = false
@@ -175,6 +234,7 @@ export function useNapkin() {
           if (e.type === 'step') setState((s) => ({ ...s, steps: [...s.steps, { label: e.label, at }] }))
           else if (e.type === 'done') {
             gotSpec = true
+            void drawingFor(photo, e.spec) // trace while the plan is on screen, so Build it doesn't wait
             setState((s) => ({ ...s, spec: e.spec, agentMs: at, thinking: false }))
           } else if (e.type === 'error') failure = e.message
         }
@@ -197,7 +257,7 @@ export function useNapkin() {
       }
       if (live()) patch({ thinking: false, agentError: friendlyError(failure, 'agent') })
     },
-    [newRun, patch, replay],
+    [newRun, patch, replay, forgetPhoto, drawingFor],
   )
 
   /** A photo was chosen (upload or sample): warm the builder and the viewers, then ask the agent. */
@@ -205,6 +265,7 @@ export function useNapkin() {
     (photo: Photo, source: Source) => {
       warmUpBuilder()
       preloadBoardViews()
+      void photoPixels(photo) // decode once now; it's traced when the plan arrives
       void design(photo, source)
     },
     [design],
@@ -221,11 +282,11 @@ export function useNapkin() {
   }, [])
 
   const buildIt = useCallback(async () => {
-    const { spec, photo, savedBoard, steps, agentMs } = stateRef.current
+    const { spec, photo, savedBoard, steps, agentMs, look } = stateRef.current
     if (!spec || !photo) return
     const id = runRef.current
 
-    if (savedBoard && sameSpec(savedBoard.spec, spec)) {
+    if (savedBoard && sameSpec(savedBoard.spec, spec) && sameLook(lookOf(savedBoard.board), look)) {
       warmUpBuilder()
       patch({ stage: 'board', building: false, buildError: undefined, board: savedBoard.board })
       return
@@ -233,15 +294,54 @@ export function useNapkin() {
 
     patch({ stage: 'board', building: true, buildError: undefined, board: undefined, lastChange: undefined, changeError: undefined })
     try {
-      const board = await buildSpec(spec, photo)
+      const drawing = await drawingFor(photo, spec)
+      const board = await buildSpec(spec, photo, drawing, look)
       if (id !== runRef.current) return
+      remember(spec, board)
       patch({ building: false, board, savedBoard: { spec, board } })
-      void saveGood(photo, steps, spec, agentMs ?? 0, board).then((ok) => ok && patch({ lastGood: true }))
+      void saveGood(photo, steps, spec, agentMs ?? 0, board, drawing).then((ok) => ok && patch({ lastGood: true }))
     } catch (err) {
       if (isSuperseded(err) || id !== runRef.current) return
       patch({ building: false, buildError: friendlyError(err, 'build') })
     }
-  }, [patch])
+  }, [patch, drawingFor, remember])
+
+  /**
+   * Flip "Cut to drawing" or "Print drawing". On the board stage this rebuilds the same plan with the same traced
+   * drawing, no AI call; the old board stays on screen until the new one is ready. A failed rebuild flips it back.
+   */
+  const setLook = useCallback(
+    async (change: Partial<Look>) => {
+      const s = stateRef.current
+      const look = { ...s.look, ...change }
+      if (sameLook(look, s.look)) return
+      const { spec, photo, board: prev } = s
+      if (s.stage !== 'board' || !spec || !photo || !prev || s.building || s.change || s.buildError) {
+        patch({ look })
+        return
+      }
+      const known = boardsRef.current.get(boardKey(spec, look))
+      if (known) {
+        patch({ look, board: known, savedBoard: { spec, board: known }, restyling: false })
+        return
+      }
+      const id = newRun()
+      patch({ look, restyling: true, changeError: undefined })
+      try {
+        const drawing = await drawingFor(photo, spec)
+        const board = await buildSpec(spec, photo, drawing, look)
+        if (id !== runRef.current) return
+        if (board.circuitJson.length === 0) throw new Error(board.errors[0] ?? "The board didn't build.")
+        remember(spec, board)
+        patch({ board, savedBoard: { spec, board }, restyling: false })
+        void saveGood(photo, s.steps, spec, s.agentMs ?? 0, board, drawing).then((ok) => ok && patch({ lastGood: true }))
+      } catch (err) {
+        if (isSuperseded(err) || id !== runRef.current) return
+        patch({ look: lookOf(prev), restyling: false })
+      }
+    },
+    [newRun, patch, drawingFor, remember],
+  )
 
   /**
    * "Change it": send the current plan and the request (typed or transcribed) through the same agent, then rebuild
@@ -271,6 +371,7 @@ export function useNapkin() {
         note: undefined,
         buildError: undefined,
         changeError: undefined,
+        restyling: false,
         change: { text: request, phase: 'agent' },
       }))
 
@@ -303,9 +404,11 @@ export function useNapkin() {
       const spec2 = next
       setState((s) => ({ ...s, spec: spec2, agentMs: agentAt, thinking: false, change: { text: request, phase: 'build' } }))
       try {
-        const board2 = await buildSpec(spec2, photo)
+        const drawing = await drawingFor(photo, spec) // the same traced drawing, even if the plan moved the shape box
+        const board2 = await buildSpec(spec2, photo, drawing, stateRef.current.look)
         if (!live()) return
         if (!isGood(board2) && board2.circuitJson.length === 0) throw new Error(board2.errors[0] ?? "The board didn't build.")
+        remember(spec2, board2)
         const steps = stateRef.current.steps
         setState((s) => ({
           ...s,
@@ -314,7 +417,7 @@ export function useNapkin() {
           change: undefined,
           lastChange: { text: request, ms: agentAt + board2.ms },
         }))
-        void saveGood(photo, steps, spec2, agentAt, board2).then((ok) => ok && patch({ lastGood: true }))
+        void saveGood(photo, steps, spec2, agentAt, board2, drawing).then((ok) => ok && patch({ lastGood: true }))
       } catch (err) {
         if (isSuperseded(err) || !live()) return
         // The plan changed but the board didn't build: put the old plan back with the old board, and say so.
@@ -327,7 +430,7 @@ export function useNapkin() {
         }))
       }
     },
-    [newRun, patch],
+    [newRun, patch, drawingFor, remember],
   )
 
   /** Replays the last good run saved in this browser. Resolves false if there is none. */
@@ -345,8 +448,9 @@ export function useNapkin() {
 
   const reset = useCallback(() => {
     newRun()
-    setState((s) => ({ ...initial, lastGood: s.lastGood }))
-  }, [newRun])
+    forgetPhoto()
+    setState((s) => fresh(s))
+  }, [newRun, forgetPhoto])
 
-  return { state, choosePhoto, retry, buildIt, editSpec, changeIt, replayLastGood, reset }
+  return { state, choosePhoto, retry, buildIt, editSpec, changeIt, setLook, replayLastGood, reset }
 }

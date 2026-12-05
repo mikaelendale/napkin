@@ -6,6 +6,8 @@
 //   pnpm e2e samples/test-cat.png --designer direct
 //   pnpm e2e --spec-only                      # skip the AI: rebuild from the saved specs in samples/results/
 //   pnpm e2e samples/test-cat.png --repeat 3  # run each doodle 3 times (results in samples/results/repeat/), print timing spread
+//   pnpm e2e --spec-only --no-cut             # keep the plan's plain shape (the drawing still goes on the silkscreen)
+//   pnpm e2e --spec-only --no-print           # cut to the drawing, but leave the silkscreen bare
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { checkDesign, type CheckResult } from '../core/check.js'
@@ -14,6 +16,7 @@ import type { DesignEvent } from '../core/designer.js'
 import { IntentSpec } from '../core/schema.js'
 import { pickDesigner, type DesignerName } from '../designers/index.js'
 import { MODEL } from '../designers/shared.js'
+import { traceFile } from './read-image.js'
 
 export type E2EResult = {
   name: string
@@ -29,6 +32,9 @@ export type E2EResult = {
   scale: number
   imageAspect: number // photo width / height, passed to the compiler
   nudged: string[]
+  /** Board cut to the traced drawing? If not, why. Null when nothing was built. */
+  cut: { used: boolean; reason?: string } | null
+  traceMs: number // decoding the photo and tracing the doodle (in the browser this runs while the plan is on screen)
   errors: BuildError[] // *_error entries from the final build (empty = board is good)
   failure: string | null // designer or compiler exception, if any
   code: string | null // tscircuit index.tsx of the final build, for replay
@@ -51,6 +57,8 @@ const option = (name: string) => {
 }
 const designerArg = (option('--designer') ?? process.env.DESIGNER ?? 'mastra') as DesignerName
 const specOnly = flag('--spec-only')
+const cutToDrawing = !flag('--no-cut')
+const printDrawing = !flag('--no-print')
 const repeat = Math.max(1, Number(option('--repeat') ?? 1) || 1)
 const optionValues = new Set([option('--designer'), option('--repeat')].filter(Boolean))
 let images = args.filter((a) => !a.startsWith('--') && !optionValues.has(a))
@@ -122,6 +130,8 @@ async function runOne(file: string): Promise<E2EResult> {
     scale: 1,
     imageAspect: imageAspect(file),
     nudged: [],
+    cut: null,
+    traceMs: 0,
     errors: [],
     failure: null,
     code: null,
@@ -159,14 +169,22 @@ async function runOne(file: string): Promise<E2EResult> {
   r.check = checkDesign(r.spec)
 
   // 3. compile + build (even if check has errors: the compiler must still not crash on what the agent sends)
+  const traced = await traceFile(file, r.spec)
+  r.traceMs = traced.decodeMs + traced.traceMs
   const tb = performance.now()
   try {
-    const built = await buildWithRetry(IntentSpec.parse(r.spec), buildInNode, 3, { imageAspect: r.imageAspect })
+    const built = await buildWithRetry(IntentSpec.parse(r.spec), buildInNode, 3, {
+      imageAspect: r.imageAspect,
+      drawing: traced.drawing,
+      cutToDrawing,
+      printDrawing,
+    })
     Object.assign(r, {
       stats: built.stats,
       tries: built.tries,
       scale: built.scale,
       nudged: built.netlist.nudged,
+      cut: built.cut ?? (traced.drawing ? null : { used: false, reason: "The drawing couldn't be traced." }),
       errors: buildErrors(built.circuitJson),
       code: built.code,
     })
@@ -175,14 +193,15 @@ async function runOne(file: string): Promise<E2EResult> {
   }
   r.buildMs = Math.round(performance.now() - tb)
   // doodle to board: agent + build (with --spec-only the agent time is the saved one)
-  r.totalMs = specOnly ? r.agentMs + r.buildMs : Math.round(performance.now() - t0)
+  r.totalMs = specOnly ? r.agentMs + r.traceMs + r.buildMs : Math.round(performance.now() - t0)
   return r
 }
 
 mkdirSync(RESULTS, { recursive: true })
 const pad = (s: string | number, n: number) => String(s).padEnd(n)
-console.log(`designer ${designerArg}${specOnly ? ' (saved specs)' : ''}, model ${MODEL}, ${images.length} doodle(s)`)
-console.log(`${pad('doodle', 18)}${pad('lights', 8)}${pad('groups', 8)}${pad('check', 10)}${pad('errors', 8)}${pad('tries', 7)}${pad('agent s', 9)}${pad('build s', 9)}total s`)
+const looks = [cutToDrawing ? '' : 'no cut', printDrawing ? '' : 'no print'].filter(Boolean).join(', ')
+console.log(`designer ${designerArg}${specOnly ? ' (saved specs)' : ''}, model ${MODEL}, ${images.length} doodle(s)${looks ? `, ${looks}` : ''}`)
+console.log(`${pad('doodle', 18)}${pad('lights', 8)}${pad('groups', 8)}${pad('check', 10)}${pad('errors', 8)}${pad('tries', 7)}${pad('cut', 6)}${pad('agent s', 9)}${pad('trace s', 9)}${pad('build s', 9)}total s`)
 
 let bad = 0
 let runs = 0
@@ -195,10 +214,12 @@ for (const file of images) {
     writeFileSync(repeat > 1 ? path.join(REPEATS, `${r.name}-${i}.json`) : resultPath(r.name), JSON.stringify(r, null, 2) + '\n')
     spread.set(r.name, [...(spread.get(r.name) ?? []), r.agentMs / 1000])
     const checkCol = r.check ? (r.check.ok ? 'ok' : `${r.check.errors.length} err`) : '-'
+    const cutCol = !cutToDrawing ? 'off' : r.cut ? (r.cut.used ? 'yes' : 'no') : '-'
     console.log(
-      `${pad(repeat > 1 ? `${r.name}#${i}` : r.name, 18)}${pad(r.spec?.lights.length ?? '-', 8)}${pad(r.spec?.groups.length ?? '-', 8)}${pad(checkCol, 10)}${pad(r.failure ? 'FAIL' : r.errors.length, 8)}${pad(r.tries, 7)}` +
-        `${pad((r.agentMs / 1000).toFixed(1), 9)}${pad((r.buildMs / 1000).toFixed(1), 9)}${(r.totalMs / 1000).toFixed(1)}`,
+      `${pad(repeat > 1 ? `${r.name}#${i}` : r.name, 18)}${pad(r.spec?.lights.length ?? '-', 8)}${pad(r.spec?.groups.length ?? '-', 8)}${pad(checkCol, 10)}${pad(r.failure ? 'FAIL' : r.errors.length, 8)}${pad(r.tries, 7)}${pad(cutCol, 6)}` +
+        `${pad((r.agentMs / 1000).toFixed(1), 9)}${pad((r.traceMs / 1000).toFixed(2), 9)}${pad((r.buildMs / 1000).toFixed(1), 9)}${(r.totalMs / 1000).toFixed(1)}`,
     )
+    if (cutToDrawing && r.cut && !r.cut.used) console.log(`  not cut: ${r.cut.reason ?? '(no reason given)'}`)
     if (r.failure) console.log(`  ${r.failure}`)
     for (const e of r.errors.slice(0, 3)) console.log(`  ${e.type}: ${e.message.slice(0, 160)}`)
     if (r.check && !r.check.ok) for (const e of r.check.errors.slice(0, 3)) console.log(`  check: ${e.slice(0, 160)}`)

@@ -1,0 +1,74 @@
+{
+  "name": "webcam-cat",
+  "image": "samples/trace/webcam-cat.jpg",
+  "designer": "mastra",
+  "model": "gemini-4-hydrogen",
+  "at": "2026-12-05T03:51:03.317Z",
+  "spec": {
+    "theme": "cat badge",
+    "shape": {
+      "kind": "circle",
+      "box_2d": [
+        155,
+        298,
+        803,
+        703
+      ]
+    },
+    "landmarks": [
+      {
+        "id": "left_eye",
+        "label": "left eye",
+        "box_2d": [
+          408,
+          395,
+          516,
+          468
+        ]
+      },
+      {
+        "id": "right_eye",
+        "label": "right eye",
+        "box_2d": [
+          408,
+          531,
+          516,
+          604
+        ]
+      },
+      {
+        "id": "nose",
+        "label": "nose",
+        "box_2d": [
+          549,
+          474,
+          606,
+          528
+        ]
+      }
+    ],
+    "groups": [
+      {
+        "id": "eyes",
+        "trigger": "press",
+        "control_at": "nose"
+      }
+    ],
+    "lights": [
+      {
+        "at": "left_eye",
+        "color": "red",
+        "group": "eyes"
+      },
+      {
+        "at": "right_eye",
+        "color": "red",
+        "group": "eyes"
+      }
+    ],
+    "notes": [
+      "Pink needs more voltage than a coin cell gives, so the eyes are red. Pick USB-C power for pink."
+    ],
+    "unsupported": []
+  }
+}

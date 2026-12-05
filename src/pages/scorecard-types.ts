@@ -64,6 +64,9 @@ export type ScoreRow = {
   totalMs: number
   tries: number
   board: { widthMm: number; heightMm: number } | null
+  /** Board cut to the traced drawing? If not, why. Missing on rows saved before tracing. */
+  cut?: { used: boolean; reason?: string } | null
+  traceMs?: number
   failure: string | null
 }
 

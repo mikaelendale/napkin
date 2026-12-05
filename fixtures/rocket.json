@@ -1,0 +1,19 @@
+{
+  "theme": "rocket badge",
+  "shape": { "kind": "rounded_rect", "box_2d": [40, 390, 960, 610] },
+  "landmarks": [
+    { "id": "window", "label": "window", "box_2d": [260, 460, 340, 540] },
+    { "id": "fins", "label": "fins", "box_2d": [800, 400, 900, 600] },
+    { "id": "flame", "label": "flame", "box_2d": [900, 460, 960, 540] }
+  ],
+  "groups": [
+    { "id": "window", "trigger": "always" },
+    { "id": "engine", "trigger": "press", "control_at": "fins" }
+  ],
+  "lights": [
+    { "at": "window", "color": "yellow", "group": "window" },
+    { "at": "flame", "color": "orange", "group": "engine" }
+  ],
+  "notes": [],
+  "unsupported": []
+}

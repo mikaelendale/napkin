@@ -1,0 +1,22 @@
+{
+  "theme": "star badge",
+  "shape": { "kind": "circle", "box_2d": [40, 82, 836, 918] },
+  "landmarks": [
+    { "id": "top_point", "label": "top point", "box_2d": [177, 470, 237, 530] },
+    { "id": "right_point", "label": "right point", "box_2d": [366, 729, 426, 789] },
+    { "id": "lower_right_point", "label": "lower right point", "box_2d": [671, 630, 731, 690] },
+    { "id": "lower_left_point", "label": "lower left point", "box_2d": [671, 310, 731, 370] },
+    { "id": "left_point", "label": "left point", "box_2d": [366, 211, 426, 271] },
+    { "id": "middle", "label": "middle", "box_2d": [440, 460, 520, 540] }
+  ],
+  "groups": [{ "id": "sparkle", "trigger": "press", "control_at": "middle" }],
+  "lights": [
+    { "at": "top_point", "color": "yellow", "group": "sparkle" },
+    { "at": "right_point", "color": "yellow", "group": "sparkle" },
+    { "at": "lower_right_point", "color": "yellow", "group": "sparkle" },
+    { "at": "lower_left_point", "color": "yellow", "group": "sparkle" },
+    { "at": "left_point", "color": "yellow", "group": "sparkle" }
+  ],
+  "notes": [],
+  "unsupported": []
+}
