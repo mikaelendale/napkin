@@ -4,9 +4,11 @@ Software has vibe coding. Hardware has Napkin.
 
 Draw a shape on paper and write what should light up and how, like "eyes glow red, press the nose". Take a photo. Napkin turns it into a real light-up badge you can order: a circuit board cut to your drawing, LEDs where you drew them, a button or switch where you asked, and a coin cell on the back.
 
-[![Napkin launch film: a cat doodle on paper next to the cat-shaped board it became, its eyes lit](docs/napkin-launch-film.jpg)](public/napkin-launch-film.mp4)
+[![Napkin launch film: a cat doodle on paper next to the cat-shaped board it became, its eyes lit](docs/napkin-launch-film.jpg)](https://napkin-690615710872.asia-southeast1.run.app/napkin-launch-film.mp4)
 
-[Watch the launch film](public/napkin-launch-film.mp4) (1:16)
+[Watch the launch film](https://napkin-690615710872.asia-southeast1.run.app/napkin-launch-film.mp4) (1:16)
+
+Try it: **[napkin-690615710872.asia-southeast1.run.app](https://napkin-690615710872.asia-southeast1.run.app/app)**
 
 Built in one day at JustBuildLah, 5 December 2026.
 
